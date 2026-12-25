@@ -1163,13 +1163,13 @@ export default function SimulationWorkbench() {
          ======================================================== */}
       <aside className="no-print sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-stone-200/80 bg-[#FAF7F1] px-3.5 py-4 lg:flex xl:w-64">
         {/* Brand */}
-        <div className="mb-6 flex items-center gap-3 px-1.5">
-          <BrandLogo size="md" />
-          <div className="min-w-0">
-            <p className="truncate text-sm font-bold tracking-tight text-stone-900">
+        <div className="mb-6 flex items-center gap-2.5 px-1">
+          <BrandLogo size="lg" />
+          <div className="min-w-0 leading-tight">
+            <p className="truncate text-[15px] font-bold tracking-tight text-stone-900">
               Gemini Education
             </p>
-            <p className="truncate text-[11px] text-stone-500">
+            <p className="mt-0.5 truncate text-[11px] text-stone-500">
               Care Training Studio
             </p>
           </div>

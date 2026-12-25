@@ -11,10 +11,19 @@ interface BrandLogoProps {
   className?: string;
 }
 
-const SIZE_CLASSES: Record<NonNullable<BrandLogoProps["size"]>, string> = {
-  sm: "h-8 w-8 rounded-lg",
-  md: "h-9 w-9 rounded-xl",
-  lg: "h-11 w-11 rounded-2xl",
+const IMG_SIZE_CLASSES: Record<NonNullable<BrandLogoProps["size"]>, string> = {
+  sm: "h-9 w-auto max-w-[44px]",
+  md: "h-10 w-auto max-w-[52px]",
+  lg: "h-11 w-auto max-w-[60px]",
+};
+
+const FALLBACK_SIZE_CLASSES: Record<
+  NonNullable<BrandLogoProps["size"]>,
+  string
+> = {
+  sm: "h-9 w-9 rounded-lg",
+  md: "h-10 w-10 rounded-xl",
+  lg: "h-11 w-11 rounded-xl",
 };
 
 // Optional default via env var so you can swap formats (.svg/.png/.webp) without editing JSX
@@ -22,24 +31,23 @@ const ENV_LOGO_SRC = process.env.NEXT_PUBLIC_BRAND_LOGO || "";
 
 export default function BrandLogo({
   src,
-  alt = "Margaret Aged-Care Studio",
+  alt = "Gemini Education",
   size = "md",
   className = "",
 }: BrandLogoProps) {
   const [imgFailed, setImgFailed] = useState(false);
   const resolvedSrc = (src ?? ENV_LOGO_SRC).trim();
-  const sizeClass = SIZE_CLASSES[size];
 
   if (resolvedSrc && !imgFailed) {
     return (
       <div
-        className={`relative flex shrink-0 items-center justify-center overflow-hidden border border-stone-200/80 bg-white shadow-xs ${sizeClass} ${className}`}
+        className={`relative flex shrink-0 items-center justify-center bg-transparent ${className}`}
       >
         <img
           src={resolvedSrc}
           alt={alt}
           onError={() => setImgFailed(true)}
-          className="h-full w-full object-contain p-1"
+          className={`block object-contain ${IMG_SIZE_CLASSES[size]}`}
         />
       </div>
     );
@@ -48,7 +56,7 @@ export default function BrandLogo({
   return (
     <div
       aria-hidden="true"
-      className={`relative flex shrink-0 items-center justify-center overflow-hidden shadow-sm ring-1 ring-teal-950/10 ${sizeClass} ${className}`}
+      className={`relative flex shrink-0 items-center justify-center overflow-hidden shadow-sm ring-1 ring-teal-950/10 ${FALLBACK_SIZE_CLASSES[size]} ${className}`}
     >
       <svg
         viewBox="0 0 64 64"
