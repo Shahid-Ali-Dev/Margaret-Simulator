@@ -3,7 +3,7 @@
 A browser-based clinical communication training studio built for **Gemini Education** (Melbourne, Australia). Aged-care students practice person-centred care with **Margaret Henderson**, a fictional 82-year-old resident with mild memory loss who is reluctant to take a shower.
 
 - **Live App:** https://margaret-simulator.vercel.app
-- **Demo Video:** [YOUR_DEMO_VIDEO_LINK]
+- **Demo Video:** https://drive.google.com/file/d/1_GPbykLWIh2PJKXgsLzpZphxH4it2mkF/view?usp=drive_link
 - **One-Page Design Note:** [`DESIGN_NOTE.md`](./DESIGN_NOTE.md)
 
 ---
