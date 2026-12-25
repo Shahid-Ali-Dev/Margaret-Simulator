@@ -5,6 +5,8 @@ export const REFERENCE_RATES = {
     "gemini-3.8-flash": { inputPer1M: 0.75, outputPer1M: 3.75 },
     "gemini-3.5-flash-lite": { inputPer1M: 0.30, outputPer1M: 2.50 },
     "openai/gpt-oss-120b": { inputPer1M: 0.15, outputPer1M: 0.60 },
+    "openai/gpt-oss-20b": { inputPer1M: 0.075, outputPer1M: 0.30 },
+    "qwen/qwen3.8-27b": { inputPer1M: 0.29, outputPer1M: 0.59 },
   },
   stt: {
     "groq/whisper-large-v3-turbo": { perMinute: 0.00067 }, // $0.04/hr

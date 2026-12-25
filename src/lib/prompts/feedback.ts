@@ -22,6 +22,9 @@ STRICT GROUNDING RULES:
 - If the simulation was paused due to student distress (safetyTriggered = true):
   - Set sessionOutcome = "paused_for_safety".
   - Keep the overall tone especially warm, reassuring, and non-punitive. Remind them it is completely normal to pause and debrief with their trainer, and evaluate only the turns before the pause fairly.
+- NEVER claim the student "spoke rapidly", "rushed verbally", or "interrupted Margaret" unless "[INTERRUPTED MARGARET]" or a speaking rate above 175 WPM explicitly appears in the transcript metadata. If pacing was normal (under 175 WPM) with no interruptions, evaluate their wording/tone rather than inventing pacing faults.
+- Match each pillar's "evidenceQuotes" directly to your summary and rating for that pillar (e.g., for "Needs Attention", quote the exact lines that caused concern—not unrelated polite openings).
+- If the student showed no genuine strengths on a pillar (for instance, abusive or threatening remarks), return an empty array [] for "strengths" rather than inventing unearned praise.
 
 Return ONLY a valid JSON object matching the required schema.`;
 }

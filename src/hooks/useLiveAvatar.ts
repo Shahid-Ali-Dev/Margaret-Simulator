@@ -41,7 +41,6 @@ interface SimliClientLike {
 
 export const AVATAR_VIDEO_ELEMENT_ID = "margaret-live-avatar-video";
 
-// Reference per-minute production rates (USD) for LLMOps cost transparency
 const AVATAR_RATE_PER_MIN: Record<Exclude<LiveAvatarProvider, null>, number> = {
   anam: 0.16,
   simli: 0.05,
@@ -53,6 +52,7 @@ export function useLiveAvatar() {
   const [avatarError, setAvatarError] = useState<string | null>(null);
   const [isAvatarSpeaking, setIsAvatarSpeaking] = useState(false);
   const [activeSeconds, setActiveSeconds] = useState(0);
+  const [accumulatedAvatarCostUsd, setAccumulatedAvatarCostUsd] = useState(0);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -75,28 +75,35 @@ export function useLiveAvatar() {
   const stopLiveAvatar = useCallback(async () => {
     clearSpeakTimer();
 
+    // Clear active provider BEFORE teardown so intentional stops never fire the disconnect banner
+    activeProviderRef.current = null;
+    setProvider(null);
+    setStatus("off");
+
     if (sessionIntervalRef.current !== null) {
       window.clearInterval(sessionIntervalRef.current);
       sessionIntervalRef.current = null;
     }
 
-    if (anamClientRef.current) {
+    const anam = anamClientRef.current;
+    anamClientRef.current = null;
+    anamAudioStreamRef.current = null;
+    if (anam) {
       try {
-        await anamClientRef.current.stopStreaming();
+        await anam.stopStreaming();
       } catch {
         // Ignore teardown errors
       }
-      anamClientRef.current = null;
-      anamAudioStreamRef.current = null;
     }
 
-    if (simliClientRef.current) {
+    const simli = simliClientRef.current;
+    simliClientRef.current = null;
+    if (simli) {
       try {
-        await simliClientRef.current.stop();
+        await simli.stop();
       } catch {
         // Ignore teardown errors
       }
-      simliClientRef.current = null;
     }
 
     if (videoRef.current) {
@@ -105,26 +112,35 @@ export function useLiveAvatar() {
     if (audioRef.current) {
       audioRef.current.srcObject = null;
     }
-
-    activeProviderRef.current = null;
-    setProvider(null);
-    setStatus("off");
   }, [clearSpeakTimer]);
+
+  const resetAvatarCost = useCallback(() => {
+    setActiveSeconds(0);
+    setAccumulatedAvatarCostUsd(0);
+    setAvatarError(null);
+  }, []);
 
   useEffect(() => {
     return () => {
-      stopLiveAvatar();
+      void stopLiveAvatar();
     };
   }, [stopLiveAvatar]);
 
-  const startSessionClock = useCallback(() => {
-    if (sessionIntervalRef.current !== null) {
-      window.clearInterval(sessionIntervalRef.current);
-    }
-    sessionIntervalRef.current = window.setInterval(() => {
-      setActiveSeconds((s) => s + 1);
-    }, 1000);
-  }, []);
+  const startSessionClock = useCallback(
+    (activeEngine: Exclude<LiveAvatarProvider, null>) => {
+      if (sessionIntervalRef.current !== null) {
+        window.clearInterval(sessionIntervalRef.current);
+      }
+      const perSecondRate = AVATAR_RATE_PER_MIN[activeEngine] / 60;
+      sessionIntervalRef.current = window.setInterval(() => {
+        setActiveSeconds((s) => s + 1);
+        setAccumulatedAvatarCostUsd((c) =>
+          Number((c + perSecondRate).toFixed(6))
+        );
+      }, 1000);
+    },
+    []
+  );
 
   const connectAnam = useCallback(async () => {
     const tokenRes = await fetch("/api/avatar/anam-token", { method: "POST" });
@@ -141,7 +157,7 @@ export function useLiveAvatar() {
     if (client.addListener) {
       client.addListener("CONNECTION_CLOSED", () => {
         if (activeProviderRef.current === "anam") {
-          stopLiveAvatar();
+          void stopLiveAvatar();
           setAvatarError(
             "Anam live session ended (free sessions cap at 3 min). Switched back to portrait mode."
           );
@@ -161,7 +177,7 @@ export function useLiveAvatar() {
     activeProviderRef.current = "anam";
     setProvider("anam");
     setStatus("connected");
-    startSessionClock();
+    startSessionClock("anam");
   }, [startSessionClock, stopLiveAvatar]);
 
   const connectSimli = useCallback(async () => {
@@ -187,7 +203,7 @@ export function useLiveAvatar() {
     if (client.on) {
       client.on("stop", () => {
         if (activeProviderRef.current === "simli") {
-          stopLiveAvatar();
+          void stopLiveAvatar();
         }
       });
       client.on("error", (detail: unknown) => {
@@ -201,13 +217,9 @@ export function useLiveAvatar() {
     activeProviderRef.current = "simli";
     setProvider("simli");
     setStatus("connected");
-    startSessionClock();
+    startSessionClock("simli");
   }, [startSessionClock, stopLiveAvatar]);
 
-  /**
-   * Connects Primary (Anam) -> Fallback (Simli).
-   * Optional preferredProvider lets you explicitly test either engine.
-   */
   const startLiveAvatar = useCallback(
     async (preferredProvider: "auto" | "anam" | "simli" = "auto") => {
       await stopLiveAvatar();
@@ -245,10 +257,6 @@ export function useLiveAvatar() {
     [connectAnam, connectSimli, stopLiveAvatar]
   );
 
-  /**
-   * Feeds a TTS audio Blob into the connected live WebRTC avatar.
-   * Returns true if delivered to the live avatar, false if caller should play audio normally.
-   */
   const speakThroughAvatar = useCallback(
     async (audioBlob: Blob): Promise<boolean> => {
       const current = activeProviderRef.current;
@@ -278,7 +286,6 @@ export function useLiveAvatar() {
           return false;
         }
 
-        // Account for WebRTC + avatar initial frame buffer (~550ms)
         speakTimerRef.current = window.setTimeout(() => {
           setIsAvatarSpeaking(false);
         }, durationMs + 600);
@@ -311,10 +318,6 @@ export function useLiveAvatar() {
     }
   }, [clearSpeakTimer]);
 
-  const estimatedAvatarCostUsd = provider
-    ? Number(((activeSeconds / 60) * AVATAR_RATE_PER_MIN[provider]).toFixed(5))
-    : 0;
-
   return {
     videoRef,
     audioRef,
@@ -323,9 +326,10 @@ export function useLiveAvatar() {
     avatarError,
     isAvatarSpeaking,
     activeSeconds,
-    estimatedAvatarCostUsd,
+    estimatedAvatarCostUsd: Number(accumulatedAvatarCostUsd.toFixed(5)),
     startLiveAvatar,
     stopLiveAvatar,
+    resetAvatarCost,
     speakThroughAvatar,
     interruptAvatar,
   };

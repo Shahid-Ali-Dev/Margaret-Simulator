@@ -16,9 +16,18 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Margaret — Aged-Care Communication Simulator",
+  title: "Margaret — Aged-Care Communication Studio",
   description:
-    "Voice-based aged-care communication training prototype with adaptive persona, student distress guardrail, and Communication, Consent & Dignity feedback.",
+    "Voice-based aged-care communication simulator with adaptive persona, student distress guardrail, and Communication, Consent & Dignity feedback.",
+  // Uncomment if using a custom file in public/ instead of src/app/icon.svg:
+  // icons: {
+  //   icon: [
+  //     { url: "/favicon.svg", type: "image/svg+xml" },
+  //     { url: "/favicon.png", type: "image/png" },
+  //     { url: "/favicon.webp", type: "image/webp" },
+  //   ],
+  //   apple: "/apple-touch-icon.png",
+  // },
 };
 
 export default function RootLayout({

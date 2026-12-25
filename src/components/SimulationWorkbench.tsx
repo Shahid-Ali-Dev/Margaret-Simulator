@@ -11,7 +11,9 @@ import {
   Info,
   Sparkles,
   SlidersHorizontal,
+  X,
 } from "lucide-react";
+import BrandLogo from "@/components/BrandLogo";
 import {
   INITIAL_MARGARET_STATE,
   DEFAULT_VOICE_SETTINGS,
@@ -50,6 +52,14 @@ const INITIAL_OPENING_MESSAGE: ChatMessage = {
   timestamp: "9:15 AM",
 };
 
+interface CostSplitState {
+  stt: number;
+  llm: number;
+  tts: number;
+}
+
+const INITIAL_COST_SPLIT: CostSplitState = { stt: 0, llm: 0, tts: 0 };
+
 interface SavedTabSession {
   messages: ChatMessage[];
   margaretState: MargaretState;
@@ -57,6 +67,7 @@ interface SavedTabSession {
   safetyReason: string;
   lastReasoning: string;
   totalCostUsd: number;
+  costSplit?: CostSplitState;
   lastLatency: {
     sttMs: number;
     llmMs: number;
@@ -102,6 +113,7 @@ export default function SimulationWorkbench() {
   const [showVoiceSettings, setShowVoiceSettings] = useState(false);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [isSessionHydrated, setIsSessionHydrated] = useState(false);
+  const [costSplit, setCostSplit] = useState<CostSplitState>(INITIAL_COST_SPLIT);
 
   const [messages, setMessages] = useState<ChatMessage[]>([
     INITIAL_OPENING_MESSAGE,
@@ -173,6 +185,7 @@ export default function SimulationWorkbench() {
     estimatedAvatarCostUsd,
     startLiveAvatar,
     stopLiveAvatar,
+    resetAvatarCost,
     speakThroughAvatar,
     interruptAvatar,
   } = useLiveAvatar();
@@ -250,6 +263,14 @@ export default function SimulationWorkbench() {
         if (typeof saved.totalCostUsd === "number") {
           setTotalCostUsd(saved.totalCostUsd);
         }
+        if (
+          saved.costSplit &&
+          typeof saved.costSplit.stt === "number" &&
+          typeof saved.costSplit.llm === "number" &&
+          typeof saved.costSplit.tts === "number"
+        ) {
+          setCostSplit(saved.costSplit);
+        }
         if (saved.lastLatency !== undefined) {
           setLastLatency(saved.lastLatency);
         }
@@ -286,6 +307,7 @@ export default function SimulationWorkbench() {
         safetyReason,
         lastReasoning,
         totalCostUsd,
+        costSplit,
         lastLatency,
         feedbackReport,
         feedbackMeta,
@@ -303,6 +325,7 @@ export default function SimulationWorkbench() {
     safetyReason,
     lastReasoning,
     totalCostUsd,
+    costSplit,
     lastLatency,
     feedbackReport,
     feedbackMeta,
@@ -411,6 +434,12 @@ export default function SimulationWorkbench() {
       ]);
       setLastReasoning(apiData.stateReasoning);
       setTotalCostUsd((prev) => prev + turnCost);
+      setCostSplit((prev) => ({
+        stt: prev.stt + sttMeta.sttCostUsd,
+        llm: prev.llm + apiData.metrics.estimatedCostUsd,
+        tts: prev.tts + ttsResult.ttsCostUsd,
+      }));
+
       setLastLatency({
         sttMs: sttMeta.sttMs,
         llmMs: apiData.metrics.llmMs,
@@ -567,6 +596,10 @@ export default function SimulationWorkbench() {
         latencyMs: apiData.metrics.llmMs,
       });
       setTotalCostUsd((prev) => prev + apiData.metrics.estimatedCostUsd);
+      setCostSplit((prev) => ({
+        ...prev,
+        llm: prev.llm + apiData.metrics.estimatedCostUsd,
+      }));
       setViewMode("feedback");
     } catch (err) {
       setError(
@@ -581,6 +614,7 @@ export default function SimulationWorkbench() {
     cancelRecording();
     stopAllSpeech();
     void stopLiveAvatar();
+    resetAvatarCost();
     try {
       window.sessionStorage.removeItem(TAB_SESSION_KEY);
     } catch {
@@ -592,6 +626,7 @@ export default function SimulationWorkbench() {
     setSafetyReason("");
     setError(null);
     setTotalCostUsd(0);
+    setCostSplit(INITIAL_COST_SPLIT);
     setLastLatency(null);
     setFeedbackReport(null);
     setFeedbackMeta(null);
@@ -617,7 +652,12 @@ export default function SimulationWorkbench() {
     }
     setShowBrief(false);
     if (playGreeting) {
-      void speakMargaretOrFacilitator(OPENING_TEXT, "margaret");
+      void speakMargaretOrFacilitator(OPENING_TEXT, "margaret").then((res) => {
+        if (res?.ttsCostUsd) {
+          setTotalCostUsd((prev) => prev + res.ttsCostUsd);
+          setCostSplit((prev) => ({ ...prev, tts: prev.tts + res.ttsCostUsd }));
+        }
+      });
     }
   }
 
@@ -630,11 +670,22 @@ export default function SimulationWorkbench() {
     }
   }
 
+  function handleCancelRecording() {
+    cancelRecording();
+    interruptedOnCurrentTurnRef.current = false;
+    setError(null);
+  }
+
   function handleReplayMessage(
     text: string,
     role: "margaret" | "facilitator"
   ) {
-    void speakMargaretOrFacilitator(text, role);
+    void speakMargaretOrFacilitator(text, role).then((res) => {
+      if (res?.ttsCostUsd) {
+        setTotalCostUsd((prev) => prev + res.ttsCostUsd);
+        setCostSplit((prev) => ({ ...prev, tts: prev.tts + res.ttsCostUsd }));
+      }
+    });
   }
 
   function handleReplayLastAssistantLine() {
@@ -658,6 +709,13 @@ export default function SimulationWorkbench() {
   const isPausedForSafety = margaretState.mode === "safety_escalation";
   const isBusy = pipelineStage !== "idle" || isGeneratingFeedback;
   const canEndForFeedback = margaretState.turnCount >= 1;
+
+  const shortcutsEnabled =
+    viewMode === "simulation" &&
+    !showBrief &&
+    !showInspector &&
+    !showVoiceSettings &&
+    !showResetConfirm;
 
   const statusLabel = isGeneratingFeedback
     ? "Reviewing communication, consent & dignity..."
@@ -724,6 +782,12 @@ export default function SimulationWorkbench() {
         lastReasoning={lastReasoning}
         lastLatency={lastLatency}
         totalCostUsd={combinedTotalCostUsd}
+        costBreakdown={{
+          stt: costSplit.stt,
+          llm: costSplit.llm,
+          tts: costSplit.tts,
+          avatar: estimatedAvatarCostUsd,
+        }}
       />
 
       <VoiceSettingsDrawer
@@ -741,58 +805,64 @@ export default function SimulationWorkbench() {
       />
 
       {/* Sticky Glass Header */}
-      <header className="sticky top-0 z-30 border-b border-stone-200/80 bg-white/85 px-6 py-3.5 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-teal-700 to-emerald-900 text-sm font-bold text-white shadow-sm">
-              M
-            </div>
-            <div>
+      <header className="sticky top-0 z-30 border-b border-stone-200/80 bg-white/85 px-4 py-2.5 backdrop-blur-md sm:px-6">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
+          {/* Left: Brand Identity */}
+          <div className="flex min-w-0 items-center gap-3">
+            {/* Pass src="/logo.png" or "/logo.webp" or "/logo.svg" if not using NEXT_PUBLIC_BRAND_LOGO */}
+            <BrandLogo size="md" />
+            <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h1 className="text-sm font-bold tracking-tight text-stone-900 sm:text-base">
-                  Margaret — Care Communication Studio
+                <h1 className="truncate text-sm font-bold tracking-tight text-stone-900 sm:text-[15px]">
+                  Margaret
                 </h1>
-                <span className="hidden rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-teal-800 sm:inline-block">
-                  Voice Sim
+                <span className="hidden rounded-full border border-teal-200/80 bg-teal-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-teal-800 sm:inline-block">
+                  Aged-Care Sim
                 </span>
               </div>
-              <p className="text-[11px] text-stone-500">
-                Willowbrook Aged Care • Tab-only memory (cleared on Clear Chat
-                or tab close)
+              <p className="truncate text-[11px] text-stone-500">
+                Willowbrook Care Home • Communication Studio
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setShowBrief(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-xs font-medium text-stone-600 hover:bg-stone-100"
-            >
-              <Info className="h-3.5 w-3.5" />
-              Brief
-            </button>
+          {/* Right: Segmented Tools + Primary CTA */}
+          <div className="flex shrink-0 items-center gap-2">
+            {/* Grouped Utility Cluster */}
+            <div className="inline-flex items-center gap-0.5 rounded-xl border border-stone-200/90 bg-stone-100/80 p-1">
+              <button
+                type="button"
+                onClick={() => setShowBrief(true)}
+                title="Open scenario brief"
+                className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium text-stone-600 transition hover:bg-white hover:text-stone-900 hover:shadow-2xs"
+              >
+                <Info className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Brief</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => setShowInspector(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs font-medium text-stone-700 hover:border-teal-300 hover:bg-teal-50/60 hover:text-teal-900"
-            >
-              <Activity className="h-3.5 w-3.5 text-teal-700" />
-              <span>Inspector</span>
-              <span className="rounded-md bg-white px-1.5 py-0.5 font-mono text-[10px] text-stone-600 shadow-2xs">
-                ${combinedTotalCostUsd.toFixed(4)}
-              </span>
-            </button>
+              <button
+                type="button"
+                onClick={() => setShowVoiceSettings(true)}
+                title="Voice & tone settings"
+                className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium text-stone-600 transition hover:bg-white hover:text-stone-900 hover:shadow-2xs"
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5 text-teal-700" />
+                <span className="hidden sm:inline">Voice</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => setShowVoiceSettings(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:border-teal-300 hover:bg-teal-50/60 hover:text-teal-900"
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5 text-teal-700" />
-              Voice
-            </button>
+              <button
+                type="button"
+                onClick={() => setShowInspector(true)}
+                title="LLMOps latency, cost & state inspector"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1 text-xs font-medium text-stone-700 shadow-2xs transition hover:text-teal-900"
+              >
+                <Activity className="h-3.5 w-3.5 text-teal-700" />
+                <span className="hidden md:inline">Inspector</span>
+                <span className="font-mono text-[10px] font-semibold text-teal-800">
+                  ${combinedTotalCostUsd.toFixed(4)}
+                </span>
+              </button>
+            </div>
 
             {viewMode === "simulation" && (
               <button
@@ -803,24 +873,28 @@ export default function SimulationWorkbench() {
                     : handleGenerateFeedback
                 }
                 disabled={!canEndForFeedback || isBusy || isRecording}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-stone-900 px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-stone-800 disabled:opacity-40"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-stone-900 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-stone-800 disabled:opacity-40"
               >
                 <ClipboardCheck className="h-3.5 w-3.5" />
-                {isGeneratingFeedback
-                  ? "Evaluating..."
-                  : feedbackReport
-                    ? "View Feedback"
-                    : "End & Get Feedback"}
+                <span className="hidden sm:inline">
+                  {isGeneratingFeedback
+                    ? "Evaluating..."
+                    : feedbackReport
+                      ? "View Feedback"
+                      : "End & Feedback"}
+                </span>
+                <span className="sm:hidden">Feedback</span>
               </button>
             )}
 
             <button
               type="button"
               onClick={handleResetRequest}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-xs font-medium text-stone-600 hover:bg-stone-100"
+              title="Clear chat & start fresh"
+              aria-label="Clear chat and start fresh"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-500 transition hover:border-stone-300 hover:bg-stone-100 hover:text-stone-800"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              Clear Chat
             </button>
           </div>
         </div>
@@ -891,7 +965,7 @@ export default function SimulationWorkbench() {
           </div>
 
           {/* Right Column: Live Conversation Transcript + Controls */}
-          <section className="flex h-[78vh] flex-col overflow-hidden rounded-3xl border border-stone-200/90 bg-white shadow-sm lg:col-span-8">
+          <section className="flex h-[72vh] min-h-[520px] flex-col overflow-hidden rounded-3xl border border-stone-200/90 bg-white shadow-sm lg:col-span-8 lg:h-[calc(100vh-132px)]">
             {isPausedForSafety && (
               <SafetyBanner
                 safetyReason={safetyReason}
@@ -991,9 +1065,21 @@ export default function SimulationWorkbench() {
             </div>
 
             {(error || micError) && (
-              <div className="mx-4 mb-2 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800">
-                <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600" />
-                <span>{error || micError}</span>
+              <div className="mx-4 mb-2 flex items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800">
+                <div className="flex items-center gap-2">
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600" />
+                  <span>{error || micError}</span>
+                </div>
+                {error && (
+                  <button
+                    type="button"
+                    onClick={() => setError(null)}
+                    aria-label="Dismiss error"
+                    className="rounded-md p-1 text-rose-500 hover:bg-rose-100 hover:text-rose-800"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
               </div>
             )}
 
@@ -1004,11 +1090,13 @@ export default function SimulationWorkbench() {
               statusLabel={statusLabel}
               isSpeaking={combinedIsSpeaking}
               isDisabled={isPausedForSafety}
+              shortcutsEnabled={shortcutsEnabled}
               showTextFallback={showTextFallback}
               textInput={textInput}
               onTextInputChange={setTextInput}
               onToggleTextFallback={() => setShowTextFallback((v) => !v)}
               onMicClick={handleMicClick}
+              onCancelRecording={handleCancelRecording}
               onInterruptAndSpeak={handleInterruptAndSpeak}
               onStopSpeaking={stopAllSpeech}
               onTextSubmit={handleTextSubmit}
@@ -1016,6 +1104,11 @@ export default function SimulationWorkbench() {
           </section>
         </main>
       )}
+
+      <footer className="mx-auto max-w-6xl px-6 pb-5 pt-1 text-center text-[11px] text-stone-400">
+        Synthetic aged-care training scenario • Tab-only memory (cleared on
+        reset or tab close) • No real resident or student data stored
+      </footer>
     </div>
   );
 }

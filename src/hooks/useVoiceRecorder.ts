@@ -37,6 +37,7 @@ export function useVoiceRecorder() {
   const resolveStopRef = useRef<((clip: RecordedClip | null) => void) | null>(
     null
   );
+  
 
   const cleanupAudioResources = useCallback(() => {
     if (rafRef.current !== null) {

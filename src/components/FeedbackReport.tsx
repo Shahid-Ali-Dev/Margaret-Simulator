@@ -19,6 +19,7 @@ import type {
   PillarFeedback,
   StateSnapshot,
 } from "@/types/simulation";
+import TrajectoryChart from "@/components/TrajectoryChart";
 
 interface FeedbackReportProps {
   report: FeedbackReportData;
@@ -227,6 +228,8 @@ export default function FeedbackReport({
           </div>
         </div>
       </div>
+
+      <TrajectoryChart trajectory={trajectory} />
 
       {/* 3 Core Pillars Grid */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">

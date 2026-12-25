@@ -11,6 +11,13 @@ import {
 } from "lucide-react";
 import type { MargaretState } from "@/types/simulation";
 
+export interface CostBreakdown {
+  stt: number;
+  llm: number;
+  tts: number;
+  avatar: number;
+}
+
 interface LastLatency {
   sttMs: number;
   llmMs: number;
@@ -28,6 +35,7 @@ interface MetricsDrawerProps {
   lastReasoning: string;
   lastLatency: LastLatency | null;
   totalCostUsd: number;
+  costBreakdown: CostBreakdown;
 }
 
 export default function MetricsDrawer({
@@ -37,6 +45,7 @@ export default function MetricsDrawer({
   lastReasoning,
   lastLatency,
   totalCostUsd,
+  costBreakdown,
 }: MetricsDrawerProps) {
   if (!isOpen) return null;
 
@@ -104,6 +113,61 @@ export default function MetricsDrawer({
                 </p>
               </div>
             </div>
+
+            {/* Cumulative Cost Split (STT / LLM / TTS / Live Video) */}
+            {totalCostUsd > 0 && (() => {
+              const safeTotal = Math.max(totalCostUsd, 0.000001);
+              const items = [
+                { label: "STT", value: costBreakdown.stt, color: "bg-sky-500" },
+                { label: "LLM", value: costBreakdown.llm, color: "bg-teal-600" },
+                { label: "TTS", value: costBreakdown.tts, color: "bg-amber-500" },
+                { label: "Live Video", value: costBreakdown.avatar, color: "bg-violet-500" },
+              ].filter((item) => item.value > 0);
+
+              return (
+                <div className="mt-3 rounded-xl border border-stone-200/70 bg-white p-3">
+                  <div className="mb-1.5 flex items-center justify-between text-[11px]">
+                    <span className="font-semibold text-stone-700">
+                      Cumulative Spend Split
+                    </span>
+                    <span className="font-mono text-stone-400">
+                      share of session
+                    </span>
+                  </div>
+                  <div className="flex h-2 w-full overflow-hidden rounded-full bg-stone-100">
+                    {items.map((item) => (
+                      <div
+                        key={item.label}
+                        className={item.color}
+                        style={{
+                          width: `${Math.max(2, (item.value / safeTotal) * 100)}%`,
+                        }}
+                        title={`${item.label}: $${item.value.toFixed(5)}`}
+                      />
+                    ))}
+                  </div>
+                  <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 font-mono text-[10px] text-stone-600">
+                    {items.map((item) => {
+                      const pct = Math.round((item.value / safeTotal) * 100);
+                      return (
+                        <div
+                          key={item.label}
+                          className="flex items-center justify-between"
+                        >
+                          <span className="flex items-center gap-1.5">
+                            <span className={`h-2 w-2 rounded-full ${item.color}`} />
+                            {item.label}
+                          </span>
+                          <span>
+                            ${item.value.toFixed(4)} ({pct}%)
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
 
             {lastLatency && (
               <div className="mt-3 space-y-2">

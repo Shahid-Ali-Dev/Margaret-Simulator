@@ -28,6 +28,8 @@ export interface TtsResult {
   nativeSpeedApplied: boolean;
 }
 
+const TTS_TIMEOUT_MS = 7000;
+
 function clamp(val: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, val));
 }
@@ -84,7 +86,6 @@ async function callCartesiaApi(
     },
   };
 
-  // generation_config is supported on sonic-3 / sonic-3.6+
   if (modelId.startsWith("sonic-3")) {
     payload.generation_config = {
       speed: clamp(speed, 0.6, 1.5),
@@ -92,22 +93,30 @@ async function callCartesiaApi(
     };
   }
 
-  const res = await fetch("https://api.cartesia.ai/tts/bytes", {
-    method: "POST",
-    headers: {
-      "X-API-Key": apiKey,
-      "Cartesia-Version": "2026-08-14",
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(payload),
-  });
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), TTS_TIMEOUT_MS);
 
-  if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`Cartesia ${modelId} failed (${res.status}): ${errText}`);
+  try {
+    const res = await fetch("https://api.cartesia.ai/tts/bytes", {
+      method: "POST",
+      headers: {
+        "X-API-Key": apiKey,
+        "Cartesia-Version": "2026-08-14",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(`Cartesia ${modelId} failed (${res.status}): ${errText}`);
+    }
+
+    return await res.arrayBuffer();
+  } finally {
+    clearTimeout(timeout);
   }
-
-  return res.arrayBuffer();
 }
 
 async function synthesizeWithCartesia(
@@ -130,7 +139,6 @@ async function synthesizeWithCartesia(
     opts.tonePreset
   );
 
-  // Try sonic-3.6 with emotion + speed first; retry without emotion if voice/account rejects it
   try {
     const audioBuffer = await callCartesiaApi(
       apiKey,
@@ -191,7 +199,6 @@ async function synthesizeWithElevenLabs(
   const speed =
     opts.role === "facilitator" ? 0.98 : clamp(opts.speed ?? 0.78, 0.7, 1.2);
 
-  // Lower stability gives warmer, more natural elderly inflection
   const stability =
     opts.role === "facilitator"
       ? 0.65
@@ -203,38 +210,46 @@ async function synthesizeWithElevenLabs(
 
   const url = `https://api.elevenlabs.io/v1/text-to-speech/${voiceId}?output_format=mp3_44100_128`;
 
-  const res = await fetch(url, {
-    method: "POST",
-    headers: {
-      "xi-api-key": apiKey,
-      "Content-Type": "application/json",
-      Accept: "audio/mpeg",
-    },
-    body: JSON.stringify({
-      text: opts.text,
-      model_id: "eleven_flash_v2_5",
-      voice_settings: {
-        stability,
-        similarity_boost: 0.78,
-        speed,
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), TTS_TIMEOUT_MS);
+
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        "xi-api-key": apiKey,
+        "Content-Type": "application/json",
+        Accept: "audio/mpeg",
       },
-    }),
-  });
+      body: JSON.stringify({
+        text: opts.text,
+        model_id: "eleven_flash_v2_5",
+        voice_settings: {
+          stability,
+          similarity_boost: 0.78,
+          speed,
+        },
+      }),
+      signal: controller.signal,
+    });
 
-  if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`ElevenLabs TTS failed (${res.status}): ${errText}`);
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(`ElevenLabs TTS failed (${res.status}): ${errText}`);
+    }
+
+    const audioBuffer = await res.arrayBuffer();
+    const provider = "elevenlabs/eleven_flash_v2_5";
+    return {
+      audioBuffer,
+      contentType: "audio/mpeg",
+      provider,
+      estimatedCostUsd: estimateTtsCostUsd(provider, opts.text.length),
+      nativeSpeedApplied: true,
+    };
+  } finally {
+    clearTimeout(timeout);
   }
-
-  const audioBuffer = await res.arrayBuffer();
-  const provider = "elevenlabs/eleven_flash_v2_5";
-  return {
-    audioBuffer,
-    contentType: "audio/mpeg",
-    provider,
-    estimatedCostUsd: estimateTtsCostUsd(provider, opts.text.length),
-    nativeSpeedApplied: true,
-  };
 }
 
 async function synthesizeWithDeepgram(
@@ -252,30 +267,37 @@ async function synthesizeWithDeepgram(
     model
   )}&encoding=mp3`;
 
-  const res = await fetch(url, {
-    method: "POST",
-    headers: {
-      Authorization: `Token ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ text: opts.text }),
-  });
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), TTS_TIMEOUT_MS);
 
-  if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`Deepgram TTS failed (${res.status}): ${errText}`);
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        Authorization: `Token ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ text: opts.text }),
+      signal: controller.signal,
+    });
+
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(`Deepgram TTS failed (${res.status}): ${errText}`);
+    }
+
+    const audioBuffer = await res.arrayBuffer();
+    const provider = "deepgram/aura-2";
+    return {
+      audioBuffer,
+      contentType: "audio/mpeg",
+      provider,
+      estimatedCostUsd: estimateTtsCostUsd(provider, opts.text.length),
+      nativeSpeedApplied: false,
+    };
+  } finally {
+    clearTimeout(timeout);
   }
-
-  const audioBuffer = await res.arrayBuffer();
-  const provider = "deepgram/aura-2";
-  return {
-    audioBuffer,
-    contentType: "audio/mpeg",
-    provider,
-    estimatedCostUsd: estimateTtsCostUsd(provider, opts.text.length),
-    // Deepgram Aura-2 has no speed query param; player applies gentle playbackRate
-    nativeSpeedApplied: false,
-  };
 }
 
 export async function synthesizeSpeech(
