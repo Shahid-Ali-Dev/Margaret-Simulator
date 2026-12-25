@@ -2,7 +2,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { X, SlidersHorizontal, Volume2, RotateCcw, Sparkles } from "lucide-react";
+import {
+  X,
+  SlidersHorizontal,
+  Volume2,
+  RotateCcw,
+  AudioLines,
+  Bell,
+  Vibrate,
+} from "lucide-react";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
+import { triggerSensoryCue } from "@/lib/feedback/sensory";
 import {
   DEFAULT_VOICE_SETTINGS,
   type TtsProviderPreference,
@@ -82,20 +92,39 @@ export default function VoiceSettingsDrawer({
 }: VoiceSettingsDrawerProps) {
   const [cartesiaVoices, setCartesiaVoices] = useState<VoiceOption[]>([]);
   const [elevenVoices, setElevenVoices] = useState<VoiceOption[]>([]);
-  const [loadingVoices, setLoadingVoices] = useState(false);
+  const [voicesLoaded, setVoicesLoaded] = useState(false);
 
   useEffect(() => {
-    if (!isOpen || cartesiaVoices.length > 0) return;
-    setLoadingVoices(true);
+    if (!isOpen || voicesLoaded) return;
+    let active = true;
     fetch("/api/voices")
       .then((r) => r.json())
       .then((data) => {
+        if (!active) return;
         if (Array.isArray(data?.cartesia)) setCartesiaVoices(data.cartesia);
         if (Array.isArray(data?.elevenlabs)) setElevenVoices(data.elevenlabs);
       })
       .catch(() => {})
-      .finally(() => setLoadingVoices(false));
-  }, [isOpen, cartesiaVoices.length]);
+      .finally(() => {
+        if (active) setVoicesLoaded(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isOpen, voicesLoaded]);
+
+  const loadingVoices = isOpen && !voicesLoaded;
+
+  useBodyScrollLock(isOpen);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -111,10 +140,14 @@ export default function VoiceSettingsDrawer({
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-stone-950/30 backdrop-blur-[2px]">
-      <div className="flex-1" onClick={onClose} />
+    <div className="fixed inset-0 z-50 flex flex-col justify-end overflow-hidden bg-stone-950/45 backdrop-blur-[2px] sm:flex-row sm:justify-end">
+      <div className="flex-1 touch-none" onClick={onClose} />
 
-      <aside className="flex h-full w-full max-w-md flex-col border-l border-stone-200 bg-white shadow-2xl">
+      <aside className="safe-pb flex max-h-[88dvh] w-full flex-col rounded-t-3xl border-t border-stone-200 bg-white shadow-2xl animate-sheet-up sm:h-full sm:max-h-none sm:max-w-md sm:rounded-none sm:border-l sm:border-t-0 sm:animate-drawer-in">
+        {/* Mobile grab handle */}
+        <div className="flex justify-center pt-2 sm:hidden">
+          <span className="h-1 w-10 rounded-full bg-stone-300" />
+        </div>
         {/* Header */}
         <div className="flex items-center justify-between border-b border-stone-200 px-5 py-4">
           <div className="flex items-center gap-2">
@@ -138,11 +171,11 @@ export default function VoiceSettingsDrawer({
         </div>
 
         {/* Body */}
-        <div className="flex-1 space-y-6 overflow-y-auto p-5">
+        <div className="studio-scroll flex-1 space-y-5 overflow-y-auto overscroll-contain p-4 sm:p-5">
           {/* 1. Tone & Personality Vibe */}
           <div>
             <div className="mb-2.5 flex items-center gap-1.5 text-xs font-bold text-stone-800">
-              <Sparkles className="h-3.5 w-3.5 text-teal-700" />
+              <AudioLines className="h-3.5 w-3.5 text-teal-700" />
               Grandma Tone &amp; Delivery Vibe
             </div>
             <div className="space-y-2">
@@ -257,7 +290,7 @@ export default function VoiceSettingsDrawer({
                 <option value="">
                   {loadingVoices
                     ? "Loading Cartesia elderly voices..."
-                    : "Auto (Best Match — Edna / Marjorie)"}
+                    : "Auto — Edna (Mature Wise Granny)"}
                 </option>
                 {cartesiaVoices.map((v) => (
                   <option key={v.id} value={v.id}>
@@ -286,6 +319,66 @@ export default function VoiceSettingsDrawer({
                 ))}
               </select>
             </div>
+          </div>
+
+          {/* 5. Interactive Sound Cues & Mobile Haptics */}
+          <div className="rounded-2xl border border-stone-200 bg-stone-50/70 p-4 space-y-3">
+            <div>
+              <p className="text-xs font-bold text-stone-800">
+                Sensory Feedback
+              </p>
+              <p className="text-[10px] text-stone-500">
+                Subtle audio chimes &amp; touch vibrations on supported phones
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                const next = !(settings.uiSoundsEnabled ?? true);
+                onChange({ ...settings, uiSoundsEnabled: next });
+                if (next) triggerSensoryCue("positive_shift", { sound: true, haptics: false });
+              }}
+              className="flex w-full items-center justify-between rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-left transition hover:border-teal-300"
+            >
+              <span className="flex items-center gap-2 text-xs font-medium text-stone-800">
+                <Bell className="h-3.5 w-3.5 text-teal-700" />
+                UI Sound Chimes
+              </span>
+              <span
+                className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                  (settings.uiSoundsEnabled ?? true)
+                    ? "bg-teal-100 text-teal-800"
+                    : "bg-stone-200 text-stone-500"
+                }`}
+              >
+                {(settings.uiSoundsEnabled ?? true) ? "On" : "Off"}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                const next = !(settings.hapticsEnabled ?? true);
+                onChange({ ...settings, hapticsEnabled: next });
+                if (next) triggerSensoryCue("call_open", { sound: false, haptics: true });
+              }}
+              className="flex w-full items-center justify-between rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-left transition hover:border-teal-300"
+            >
+              <span className="flex items-center gap-2 text-xs font-medium text-stone-800">
+                <Vibrate className="h-3.5 w-3.5 text-teal-700" />
+                Haptic Vibrations
+              </span>
+              <span
+                className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                  (settings.hapticsEnabled ?? true)
+                    ? "bg-teal-100 text-teal-800"
+                    : "bg-stone-200 text-stone-500"
+                }`}
+              >
+                {(settings.hapticsEnabled ?? true) ? "On" : "Off"}
+              </span>
+            </button>
           </div>
         </div>
 

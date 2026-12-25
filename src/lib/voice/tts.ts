@@ -55,12 +55,21 @@ function mapMoodToCartesiaEmotion(
   }
 }
 
+// Known young-adult Cartesia voice ID ("Katie") that was accidentally set in older configs
+const YOUNG_VOICE_BLOCKLIST = new Set([
+  "f786b574-daa5-4673-aa0c-cbe3e8534c02",
+]);
+
+// Verified mature/elderly female default: Edna — "Matured female voice with gentle wisdom and poise"
+const DEFAULT_EDNA_VOICE_ID = "19e399df-5b30-4fba-9d1d-99434f993614";
+
 async function resolveDefaultCartesiaMargaretVoice(): Promise<string> {
-  if (process.env.CARTESIA_MARGARET_VOICE_ID) {
-    return process.env.CARTESIA_MARGARET_VOICE_ID;
+  const envVoice = process.env.CARTESIA_MARGARET_VOICE_ID?.trim();
+  if (envVoice && !YOUNG_VOICE_BLOCKLIST.has(envVoice)) {
+    return envVoice;
   }
   const discovered = await resolveCartesiaGrandmaVoices();
-  return discovered[0]?.id || "26403c37-80c1-4a1a-8692-540551ca2ae5";
+  return discovered[0]?.id || DEFAULT_EDNA_VOICE_ID;
 }
 
 async function callCartesiaApi(

@@ -1,6 +1,7 @@
 // src/components/MetricsDrawer.tsx
 "use client";
 
+import { useEffect } from "react";
 import {
   X,
   HeartHandshake,
@@ -9,6 +10,7 @@ import {
   DollarSign,
   Cpu,
 } from "lucide-react";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import type { MargaretState } from "@/types/simulation";
 
 export interface CostBreakdown {
@@ -47,6 +49,17 @@ export default function MetricsDrawer({
   totalCostUsd,
   costBreakdown,
 }: MetricsDrawerProps) {
+  useBodyScrollLock(isOpen);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const isSafety = state.mode === "safety_escalation";
@@ -58,11 +71,15 @@ export default function MetricsDrawer({
     : 0;
 
   return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-stone-950/30 backdrop-blur-[2px]">
+    <div className="fixed inset-0 z-50 flex flex-col justify-end overflow-hidden bg-stone-950/45 backdrop-blur-[2px] sm:flex-row sm:justify-end">
       {/* Backdrop click to close */}
-      <div className="flex-1" onClick={onClose} />
+      <div className="flex-1 touch-none" onClick={onClose} />
 
-      <aside className="flex h-full w-full max-w-md flex-col border-l border-stone-200 bg-white shadow-2xl">
+      <aside className="safe-pb flex max-h-[88dvh] w-full flex-col rounded-t-3xl border-t border-stone-200 bg-white shadow-2xl animate-sheet-up sm:h-full sm:max-h-none sm:max-w-md sm:rounded-none sm:border-l sm:border-t-0 sm:animate-drawer-in">
+        {/* Mobile grab handle */}
+        <div className="flex justify-center pt-2 sm:hidden">
+          <span className="h-1 w-10 rounded-full bg-stone-300" />
+        </div>
         {/* Drawer Header */}
         <div className="flex items-center justify-between border-b border-stone-200 px-5 py-4">
           <div className="flex items-center gap-2">
@@ -86,7 +103,7 @@ export default function MetricsDrawer({
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 space-y-5 overflow-y-auto p-5">
+        <div className="studio-scroll flex-1 space-y-5 overflow-y-auto overscroll-contain p-4 sm:p-5">
           {/* Unit Economics & Latency */}
           <div className="rounded-2xl border border-stone-200 bg-stone-50/70 p-4">
             <div className="mb-3 flex items-center justify-between">

@@ -57,28 +57,25 @@ export default function VoiceControls({
 }: VoiceControlsProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
-  const ringScale = 1 + audioLevel * 0.45;
+  const ringScale = 1 + audioLevel * 0.42;
 
-  // Live recording timer
   useEffect(() => {
-    if (!isRecording) {
-      setRecordingSeconds(0);
-      return;
-    }
+    if (!isRecording) return;
+    const start = Date.now();
     const intervalId = window.setInterval(() => {
-      setRecordingSeconds((prev) => prev + 1);
-    }, 1000);
+      setRecordingSeconds(Math.floor((Date.now() - start) / 1000));
+    }, 500);
     return () => window.clearInterval(intervalId);
   }, [isRecording]);
 
-  // Keep focus pinned to text input when toggled open or after a turn completes
+  const displayedRecordingSeconds = isRecording ? recordingSeconds : 0;
+
   useEffect(() => {
     if (showTextFallback && !isDisabled && !isRecording) {
       inputRef.current?.focus();
     }
   }, [showTextFallback, isBusy, isDisabled, isRecording]);
 
-  // Keyboard shortcuts: Space to start/stop/interrupt mic, Esc to cancel recording
   useEffect(() => {
     if (!shortcutsEnabled) return;
 
@@ -136,12 +133,12 @@ export default function VoiceControls({
   }
 
   return (
-    <div className="border-t border-stone-200/90 bg-white/95 px-4 py-3.5 backdrop-blur">
+    <div className="shrink-0 border-t border-stone-200/90 bg-white/95 px-3 py-2.5 backdrop-blur sm:px-5 sm:py-3">
       {/* Main Voice Dock */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
           {/* Primary Mic / Stop / Interrupt Pill */}
-          <div className="relative flex items-center justify-center">
+          <div className="relative flex shrink-0 items-center justify-center">
             {isRecording && (
               <span
                 className="pointer-events-none absolute inset-0 rounded-full bg-rose-400/35 transition-transform duration-75"
@@ -154,7 +151,7 @@ export default function VoiceControls({
                 isSpeaking && !isRecording ? onInterruptAndSpeak : onMicClick
               }
               disabled={isDisabled || (isBusy && !isRecording)}
-              className={`relative z-10 inline-flex items-center gap-2.5 rounded-full px-5 py-2.5 text-sm font-semibold text-white shadow-md transition-all active:scale-[0.98] disabled:opacity-50 ${
+              className={`relative z-10 inline-flex h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold text-white shadow-md transition-all active:scale-[0.97] disabled:opacity-50 sm:px-5 ${
                 isRecording
                   ? "bg-rose-600 shadow-rose-600/25 hover:bg-rose-700"
                   : isSpeaking
@@ -165,38 +162,41 @@ export default function VoiceControls({
               {isRecording ? (
                 <>
                   <Square className="h-3.5 w-3.5 fill-current" />
-                  <span>Stop &amp; Send</span>
+                  <span className="sm:hidden">Send</span>
+                  <span className="hidden sm:inline">Stop &amp; Send</span>
                 </>
               ) : isBusy ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>Processing...</span>
+                  <span>Thinking...</span>
                 </>
               ) : isSpeaking ? (
                 <>
                   <Mic className="h-4 w-4" />
-                  <span>Interrupt &amp; Speak</span>
+                  <span className="sm:hidden">Interrupt</span>
+                  <span className="hidden sm:inline">Interrupt &amp; Speak</span>
                 </>
               ) : (
                 <>
                   <Mic className="h-4 w-4" />
-                  <span>Speak to Margaret</span>
+                  <span className="sm:hidden">Speak</span>
+                  <span className="hidden sm:inline">Speak to Margaret</span>
                 </>
               )}
             </button>
           </div>
 
-          {/* Active Recording Pill: Live Timer + Equalizer + Cancel */}
+          {/* Active Recording Pill */}
           {isRecording && (
-            <div className="flex items-center gap-2.5 rounded-full border border-rose-200 bg-rose-50/90 py-1.5 pl-3 pr-1.5">
+            <div className="flex min-w-0 items-center gap-2 rounded-full border border-rose-200 bg-rose-50/90 py-1.5 pl-2.5 pr-1.5">
               <div className="flex items-center gap-1.5">
                 <span className="h-2 w-2 animate-pulse rounded-full bg-rose-500" />
                 <span className="font-mono text-xs font-semibold tabular-nums text-rose-700">
-                  {formatDuration(recordingSeconds)}
+                  {formatDuration(displayedRecordingSeconds)}
                 </span>
               </div>
 
-              <div className="flex h-4 items-center gap-0.5 px-0.5">
+              <div className="hidden h-4 items-center gap-0.5 px-0.5 sm:flex">
                 {[0.55, 0.95, 0.75, 1, 0.65].map((multiplier, i) => (
                   <span
                     key={i}
@@ -216,10 +216,10 @@ export default function VoiceControls({
                 onClick={onCancelRecording}
                 title="Discard recording (Esc)"
                 aria-label="Cancel recording"
-                className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-stone-600 shadow-2xs transition hover:bg-rose-100 hover:text-rose-800"
+                className="inline-flex h-7 items-center gap-1 rounded-full bg-white px-2 text-[11px] font-semibold text-stone-600 shadow-2xs transition hover:bg-rose-100 hover:text-rose-800"
               >
                 <X className="h-3 w-3" />
-                <span>Cancel</span>
+                <span className="hidden sm:inline">Cancel</span>
               </button>
             </div>
           )}
@@ -228,20 +228,21 @@ export default function VoiceControls({
             <button
               type="button"
               onClick={onStopSpeaking}
-              className="inline-flex items-center gap-1.5 rounded-full border border-stone-300 bg-white px-3.5 py-2 text-xs font-medium text-stone-700 transition hover:bg-stone-100"
+              aria-label="Mute speaker"
+              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-stone-300 bg-white px-3 text-xs font-medium text-stone-700 transition hover:bg-stone-100"
             >
               <VolumeX className="h-3.5 w-3.5" />
-              Mute
+              <span className="hidden sm:inline">Mute</span>
             </button>
           )}
 
           {!isRecording && (
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-medium text-stone-500">
+            <div className="hidden min-w-0 items-center gap-2 md:flex">
+              <span className="truncate text-xs font-medium text-stone-500">
                 {statusLabel}
               </span>
               {!isBusy && !isDisabled && !isSpeaking && (
-                <span className="hidden items-center gap-1 rounded-md border border-stone-200 bg-stone-50 px-1.5 py-0.5 font-mono text-[10px] text-stone-400 md:inline-flex">
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-stone-200 bg-stone-50 px-1.5 py-0.5 font-mono text-[10px] text-stone-400">
                   Space
                 </span>
               )}
@@ -253,20 +254,24 @@ export default function VoiceControls({
         <button
           type="button"
           onClick={onToggleTextFallback}
-          className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition ${
+          aria-label="Toggle keyboard input"
+          className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition ${
             showTextFallback
               ? "border-teal-300 bg-teal-50 text-teal-800"
               : "border-stone-200 bg-stone-50 text-stone-600 hover:bg-stone-100"
           }`}
         >
-          <Keyboard className="h-3.5 w-3.5" />
-          {showTextFallback ? "Keyboard On" : "Type Instead"}
+          <Keyboard className="h-4 w-4" />
+          <span className="hidden sm:inline">
+            {showTextFallback ? "Keyboard On" : "Type Instead"}
+          </span>
+          <span className="sm:hidden">Type</span>
         </button>
       </div>
 
       {/* Persistent Text Input */}
       {showTextFallback && (
-        <form onSubmit={handleFormSubmit} className="mt-3 flex gap-2">
+        <form onSubmit={handleFormSubmit} className="mt-2.5 flex gap-2">
           <input
             ref={inputRef}
             type="text"
@@ -275,24 +280,24 @@ export default function VoiceControls({
             readOnly={isDisabled || isRecording}
             placeholder={
               isDisabled
-                ? "Simulation paused — reset to start a fresh session"
+                ? "Simulation paused — reset to start fresh"
                 : isBusy
-                  ? "Waiting for Margaret to finish... you can type your next reply"
-                  : "Type what you would say to Margaret and press Enter..."
+                  ? "Waiting for Margaret... type your next reply"
+                  : "Type what you'd say to Margaret..."
             }
-            className="flex-1 rounded-xl border border-stone-300 bg-stone-50/50 px-4 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:border-teal-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600/15"
+            className="h-11 flex-1 rounded-xl border border-stone-300 bg-stone-50/60 px-3.5 text-sm text-stone-900 placeholder:text-stone-400 focus:border-teal-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600/15"
           />
           <button
             type="submit"
             disabled={isBusy || !textInput.trim() || isDisabled || isRecording}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-45"
+            className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-teal-700 px-3.5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-45 sm:px-4"
           >
             {isBusy ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
               <Send className="h-4 w-4" />
             )}
-            Send
+            <span className="hidden sm:inline">Send</span>
           </button>
         </form>
       )}

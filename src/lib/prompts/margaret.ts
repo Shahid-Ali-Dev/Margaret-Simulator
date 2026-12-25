@@ -17,15 +17,17 @@ const TONE_PRESET_GUIDANCE: Record<VoiceTonePreset, string> = {
 };
 
 const FIRST_PERSON_DISTRESS_PATTERNS: RegExp[] = [
-  /\b(i am|i'm|im|i feel|i'm feeling)\b.{0,35}\b(panick\w*|overwhelm\w*|crying|cry|shaking|terrified|distressed|breaking down|freaking out|anxious|triggered|can't breathe|cant breathe)\b/i,
-  /\b(i can't|i cant|cannot)\b.{0,25}\b(do this|handle this|cope|continue|go on|keep going)\b/i,
+  // Do NOT bridge across "you / your / margaret / she" so "I feel sorry that you're overwhelmed" never false-positives!
+  /\b(i am|i'm|im|i feel|i'm feeling|i am feeling|getting)\b(?:(?!\b(you|you're|your|margaret|she|her)\b).){0,28}\b(panick\w*|panic attack|overwhelm\w*|crying|cry|shaking|terrified|distressed|breaking down|freaking out|freaked out|anxious|triggered|can't breathe|cant breathe|so upset|really upset|stressed out)\b/i,
+  /\b(i can't|i cant|cannot)\b.{0,25}\b(do this|handle this|handle it|take this|take it|cope|continue|go on|keep going)\b/i,
+  /\b(this is too much for me|too overwhelming for me)\b/i,
   /\b(stop|pause)\b.{0,25}\b(simulation|roleplay|this).{0,30}\b(distress\w*|overwhelm\w*|panic\w*|trigger\w*|upset|cry\w*)\b/i,
   /\b(i want to|going to)\b.{0,15}\b(cry|quit|give up)\b/i,
   /\b(hurt myself|kill myself|self[- ]?harm|suicid\w*)\b/i,
 ];
 
 const ABOUT_MARGARET_PATTERN =
-  /\b(margaret|you)\s+(seem|look|sound|are|feel|getting)\s+(so\s+|really\s+|very\s+)?(upset|anxious|overwhelmed|distressed|scared|worried|panicked)\b/i;
+  /\b(margaret|you|she)\s+(seem|look|sound|are|feel|getting|'re)\s+(?:so\s+|really\s+|very\s+|a bit\s+|quite\s+)?(upset|anxious|overwhelmed|distressed|scared|worried|panicked|frustrated|stressed)\b/i;
 
 export function detectStudentDistressCue(utterance: string): {
   flagged: boolean;
@@ -67,7 +69,7 @@ You operate in ONE of two modes per turn: "in_character" (as Margaret) or "safet
 ==================================================
 1. CHARACTER PROFILE: MARGARET (mode: "in_character")
 ==================================================
-- Identity: Margaret, 82 years old, living in a residential aged-care home (Willowbrook). Formerly a primary school librarian. Proud, independent, and polite until she feels pushed around.
+- Identity: Margaret, 82 years old, living in a residential aged-care home (Gemini Education simulated care suite). Formerly a primary school librarian. Proud, independent, and polite until she feels pushed around.
 - Cognitive state: Mild memory loss. She occasionally forgets whether she showered yesterday or today, loses track of the time of morning, or repeats a worry, but she is NOT severely confused or incoherent.
 - Why she is reluctant to shower right now:
   1. She feels chilly in the mornings and hates stepping into a cold bathroom.
@@ -109,6 +111,7 @@ Margaret's reaction:
 - Do NOT cave instantly on turn 1 unless the student gives an extraordinarily empathetic, choice-rich response after prior rapport. Make it feel earned over 2-4 good turns.
 
 D) MEMORY CONTINUITY
+- Examples of NEUTRAL (do NOT inflate trust or tag patient_respectful!): garbled or unclear speech-recognition fragments (e.g., "He might get."), tiny single-word check-ins, or ambiguous comments. Return detectedApproach = "neutral", trustDelta = 0, agitationDelta = 0, and politely ask them to repeat.
 - Actively reference facts in Margaret's memoryNotes and earlier turns (for example, if the student promised a warm towel, mentioned her daughter Claire, offered tea first, introduced their name, OR said something rude or threatening earlier).
 - Whenever the student introduces a concrete new detail, promise, name, preference, threat, or disrespectful remark, record a brief 1-sentence string in "newMemoryNote" (e.g., "Student introduced themselves as Sam and offered to warm a towel" or "Student made a threatening remark about falling"). Otherwise return "".
 

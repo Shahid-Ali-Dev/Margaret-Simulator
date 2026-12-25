@@ -2,34 +2,48 @@
 
 @theme inline {
   --font-sans: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-serif), ui-serif, Georgia, serif;
   --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  --surface-canvas: #f6f3ec;
+  --surface-elevated: #ffffff;
+  --surface-warm: #faf7f1;
+  --brand-teal: #0f766e;
+  --brand-teal-deep: #0b534d;
+  --ink-primary: #1c1917;
+}
+
+html,
+body {
+  height: 100%;
+  background-color: var(--surface-canvas);
+}
+
+/* Safe area helpers for mobile notched devices */
+.safe-pb {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+.safe-pt {
+  padding-top: max(0.75rem, env(safe-area-inset-top));
 }
 
 @keyframes orb-breathe {
   0%, 100% {
     transform: scale(1);
-    opacity: 0.45;
+    opacity: 0.4;
   }
   50% {
-    transform: scale(1.14);
-    opacity: 0.85;
-  }
-}
-
-@keyframes orb-speak {
-  0%, 100% {
-    transform: scale(1);
-    opacity: 0.65;
-  }
-  50% {
-    transform: scale(1.24);
-    opacity: 0.2;
+    transform: scale(1.1);
+    opacity: 0.8;
   }
 }
 
 @keyframes eq-bar {
   0%, 100% {
-    transform: scaleY(0.35);
+    transform: scaleY(0.32);
   }
   50% {
     transform: scaleY(1);
@@ -39,7 +53,7 @@
 @keyframes msg-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
@@ -47,26 +61,123 @@
   }
 }
 
+@keyframes call-in {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes drawer-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes ken-burns-soft {
+  0%, 100% {
+    transform: scale(1.01) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.035) translate3d(0, -0.4%, 0);
+  }
+}
+
+@keyframes pulse-ring {
+  0% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(1.42);
+    opacity: 0;
+  }
+}
+
 .animate-orb-breathe {
   animation: orb-breathe 3.8s ease-in-out infinite;
 }
 
-.animate-orb-speak {
-  animation: orb-speak 1.5s ease-out infinite;
-}
-
 .animate-eq-1 {
-  animation: eq-bar 0.75s ease-in-out infinite;
+  animation: eq-bar 0.72s ease-in-out infinite;
 }
 
 .animate-eq-2 {
-  animation: eq-bar 0.55s ease-in-out 0.15s infinite;
+  animation: eq-bar 0.52s ease-in-out 0.14s infinite;
 }
 
 .animate-eq-3 {
-  animation: eq-bar 0.85s ease-in-out 0.3s infinite;
+  animation: eq-bar 0.82s ease-in-out 0.28s infinite;
+}
+
+.animate-eq-4 {
+  animation: eq-bar 0.62s ease-in-out 0.08s infinite;
 }
 
 .animate-msg-in {
-  animation: msg-in 0.22s ease-out forwards;
+  animation: msg-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-call-in {
+  animation: call-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-sheet-up {
+  animation: sheet-up 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-drawer-in {
+  animation: drawer-in 0.26s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-portrait-alive {
+  animation: ken-burns-soft 14s ease-in-out infinite;
+}
+
+.animate-pulse-ring {
+  animation: pulse-ring 1.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+/* Subtle custom scrollbars for desktop panels */
+.studio-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.studio-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.studio-scroll::-webkit-scrollbar-thumb {
+  background: rgba(120, 113, 108, 0.22);
+  border-radius: 999px;
+}
+
+.studio-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(120, 113, 108, 0.38);
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: white !important;
+  }
 }

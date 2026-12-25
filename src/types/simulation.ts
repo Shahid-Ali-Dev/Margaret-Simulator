@@ -44,6 +44,8 @@ export interface VoiceSettings {
   providerPreference: TtsProviderPreference;
   cartesiaVoiceId: string; // Empty string = auto-resolve Edna / Marjorie
   elevenLabsVoiceId: string;
+  uiSoundsEnabled?: boolean;
+  hapticsEnabled?: boolean;
 }
 
 export interface VoiceOption {
@@ -59,6 +61,8 @@ export const DEFAULT_VOICE_SETTINGS: VoiceSettings = {
   providerPreference: "auto",
   cartesiaVoiceId: "",
   elevenLabsVoiceId: "",
+  uiSoundsEnabled: true,
+  hapticsEnabled: true,
 };
 
 export interface PacingSignals {
@@ -89,6 +93,8 @@ export interface ChatMessage {
   detectedApproach?: DetectedApproach;
   pacing?: PacingSignals;
   metrics?: TurnMetrics;
+  /** Exact snapshot of Margaret's state immediately before this student turn (enables clean Edit/Retry/Delete rewind). */
+  priorState?: MargaretState;
 }
 
 export interface MargaretLlmOutput {
@@ -135,7 +141,7 @@ export const INITIAL_MARGARET_STATE: MargaretState = {
   agitation: 40,
   willingness: "reluctant",
   memoryNotes: [
-    "It is around 9:15 AM at Willowbrook Care Home.",
+    "It is around 9:15 AM in Margaret's simulated care suite (Gemini Education).",
     "Margaret thinks she already had a wash earlier and feels cold in the mornings.",
   ],
   mode: "in_character",
@@ -197,4 +203,38 @@ export interface FeedbackApiResponse {
     outputTokens: number;
     estimatedCostUsd: number;
   };
+}
+
+export type AppTab = "practice" | "profile" | "lab" | "feedback";
+
+export interface SessionAttemptSummary {
+  id: string;
+  endedAt: string;
+  turns: number;
+  startTrust: number;
+  endTrust: number;
+  startAgitation: number;
+  endAgitation: number;
+  finalWillingness: WillingnessLevel;
+  outcome: SessionOutcome;
+  safetyTriggered: boolean;
+  totalCostUsd: number;
+  avgLatencyMs: number;
+  label: string;
+}
+
+export interface CostSplitState {
+  stt: number;
+  llm: number;
+  tts: number;
+}
+
+export interface LastLatencyState {
+  sttMs: number;
+  llmMs: number;
+  ttsMs: number;
+  totalMs: number;
+  sttProvider?: string;
+  llmProvider?: string;
+  ttsProvider?: string;
 }

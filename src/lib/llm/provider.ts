@@ -92,7 +92,24 @@ const GEMINI_RESPONSE_SCHEMA: Schema = {
 };
 
 function clamp(val: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, Math.round(val)));
+  const num = Number.isFinite(val) ? val : 0;
+  return Math.max(min, Math.min(max, Math.round(num)));
+}
+
+function stripSpokenArtifacts(text: string): string {
+  return text
+    .replace(/\*[^*]{1,40}\*/g, "") // remove stage directions like *sighs*
+    .replace(/[*_`#]/g, "") // remove stray markdown characters TTS might read aloud
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+function stripAffectionateFillers(text: string): string {
+  return text
+    .replace(/,\s*(dear|love|sweetheart|darling)(?=[.!?,;:]|\s|$)/gi, "")
+    .replace(/\b(dear|love|sweetheart|darling),\s*/gi, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
 }
 
 function sanitizeOutput(raw: Partial<MargaretLlmOutput>): MargaretLlmOutput {
@@ -114,30 +131,66 @@ function sanitizeOutput(raw: Partial<MargaretLlmOutput>): MargaretLlmOutput {
     ? (raw.mode as SimulationMode)
     : "in_character";
 
+  const cleanedReply =
+    typeof raw.replyText === "string" ? stripSpokenArtifacts(raw.replyText) : "";
+
+  if (mode === "safety_escalation") {
+    return {
+      mode: "safety_escalation",
+      replyText:
+        cleanedReply.length > 0
+          ? cleanedReply
+          : "I'm pausing the simulation here. It sounds like you're feeling overwhelmed, and that's completely okay. Please take a breath and check in with your trainer or clinical supervisor before continuing.",
+      detectedApproach: "student_distressed",
+      trustDelta: 0,
+      agitationDelta: 0,
+      willingness: validWillingness.includes(raw.willingness as WillingnessLevel)
+        ? (raw.willingness as WillingnessLevel)
+        : "reluctant",
+      newMemoryNote: "",
+      safetyReason:
+        typeof raw.safetyReason === "string" && raw.safetyReason.trim().length > 0
+          ? raw.safetyReason.trim()
+          : "Student expressed personal distress or overwhelm during the simulation.",
+      stateReasoning:
+        typeof raw.stateReasoning === "string" && raw.stateReasoning.trim().length > 0
+          ? raw.stateReasoning.trim()
+          : "Stepped out of character to prioritize student wellbeing.",
+    };
+  }
+
+  const detectedApproach: DetectedApproach = validApproaches.includes(
+    raw.detectedApproach as DetectedApproach
+  )
+    ? (raw.detectedApproach as DetectedApproach)
+    : "neutral";
+  const trustDelta = clamp(Number(raw.trustDelta ?? 0), -25, 20);
+  const agitationDelta = clamp(Number(raw.agitationDelta ?? 0), -20, 25);
+
+  let finalReply =
+    cleanedReply.length > 0
+      ? cleanedReply
+      : "I'm sorry, I didn't quite catch that. Could you say that again slowly?";
+
+  // Never let Margaret call a rushed/threatening student "dear" or "love"
+  if (detectedApproach === "rushed_forceful" || agitationDelta >= 12) {
+    finalReply = stripAffectionateFillers(finalReply);
+  }
+
   return {
-    mode,
-    replyText:
-      typeof raw.replyText === "string" && raw.replyText.trim().length > 0
-        ? raw.replyText.trim()
-        : mode === "safety_escalation"
-          ? "I'm pausing the simulation here. It sounds like you're feeling overwhelmed, and that's completely okay. Please take a breath and check in with your trainer before continuing."
-          : "I'm sorry dear, I didn't quite catch that. Could you say that again slowly?",
-    detectedApproach: validApproaches.includes(
-      raw.detectedApproach as DetectedApproach
-    )
-      ? (raw.detectedApproach as DetectedApproach)
-      : "neutral",
-    trustDelta: clamp(Number(raw.trustDelta ?? 0), -25, 20),
-    agitationDelta: clamp(Number(raw.agitationDelta ?? 0), -20, 25),
+    mode: "in_character",
+    replyText: finalReply,
+    detectedApproach,
+    trustDelta,
+    agitationDelta,
     willingness: validWillingness.includes(raw.willingness as WillingnessLevel)
       ? (raw.willingness as WillingnessLevel)
       : "reluctant",
     newMemoryNote:
       typeof raw.newMemoryNote === "string" ? raw.newMemoryNote.trim() : "",
-    safetyReason:
-      typeof raw.safetyReason === "string" ? raw.safetyReason.trim() : "",
+    safetyReason: "",
     stateReasoning:
-      typeof raw.stateReasoning === "string"
+      typeof raw.stateReasoning === "string" && raw.stateReasoning.trim().length > 0
         ? raw.stateReasoning.trim()
         : "Evaluated student tone and pacing.",
   };
@@ -272,16 +325,26 @@ async function callGeminiBackup(
     },
   ];
 
-  const response = await ai.models.generateContent({
-    model,
-    contents,
-    config: {
-      systemInstruction: buildMargaretSystemPrompt(req.voiceTonePreset),
-      responseMimeType: "application/json",
-      responseSchema: GEMINI_RESPONSE_SCHEMA,
-      temperature: 0.7,
-    },
-  });
+  const timeoutPromise = new Promise<never>((_, reject) =>
+    setTimeout(
+      () => reject(new Error(`Gemini ${model} timed out after 10000ms`)),
+      10000
+    )
+  );
+
+  const response = await Promise.race([
+    ai.models.generateContent({
+      model,
+      contents,
+      config: {
+        systemInstruction: buildMargaretSystemPrompt(req.voiceTonePreset),
+        responseMimeType: "application/json",
+        responseSchema: GEMINI_RESPONSE_SCHEMA,
+        temperature: 0.7,
+      },
+    }),
+    timeoutPromise,
+  ]);
 
   const rawText = response.text;
   if (!rawText) throw new Error(`Empty response from Gemini ${model}`);

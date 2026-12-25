@@ -113,7 +113,29 @@ const GEMINI_FEEDBACK_SCHEMA: Schema = {
   ],
 };
 
-function sanitizePillar(raw?: Partial<PillarFeedback>): PillarFeedback {
+function normalizeForQuoteMatch(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[\u2018\u2019']/g, "'")
+    .replace(/[\u201c\u201d"]/g, "")
+    .replace(/[^a-z0-9'\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function isQuoteGroundedInStudentSpeech(
+  quote: string,
+  normalizedStudentLines: string[]
+): boolean {
+  const normQuote = normalizeForQuoteMatch(quote);
+  if (normQuote.length < 4) return false;
+  return normalizedStudentLines.some((line) => line.includes(normQuote));
+}
+
+function sanitizePillar(
+  raw: Partial<PillarFeedback> | undefined,
+  normalizedStudentLines: string[]
+): PillarFeedback {
   const validRatings: FeedbackRating[] = [
     "Strong",
     "Developing",
@@ -130,7 +152,10 @@ function sanitizePillar(raw?: Partial<PillarFeedback>): PillarFeedback {
     evidenceQuotes: Array.isArray(raw?.evidenceQuotes)
       ? raw.evidenceQuotes
           .filter(
-            (q): q is string => typeof q === "string" && q.trim().length > 0
+            (q): q is string =>
+              typeof q === "string" &&
+              q.trim().length > 0 &&
+              isQuoteGroundedInStudentSpeech(q, normalizedStudentLines)
           )
           .slice(0, 2)
       : [],
@@ -151,7 +176,7 @@ function sanitizePillar(raw?: Partial<PillarFeedback>): PillarFeedback {
 
 function sanitizeReport(
   raw: Partial<FeedbackReportData>,
-  safetyTriggered: boolean
+  req: FeedbackApiRequest
 ): FeedbackReportData {
   const validOutcomes: SessionOutcome[] = [
     "consent_gained",
@@ -160,11 +185,26 @@ function sanitizeReport(
     "paused_for_safety",
   ];
 
-  const sessionOutcome: SessionOutcome = safetyTriggered
+  const normalizedStudentLines = req.transcript
+    .filter((m) => m.role === "student")
+    .map((m) => normalizeForQuoteMatch(m.text));
+
+  let sessionOutcome: SessionOutcome = req.safetyTriggered
     ? "paused_for_safety"
     : validOutcomes.includes(raw.sessionOutcome as SessionOutcome)
       ? (raw.sessionOutcome as SessionOutcome)
       : "progress_made";
+
+  // Align outcome deterministically with final willingness
+  if (!req.safetyTriggered && req.finalState.willingness === "agreed") {
+    sessionOutcome = "consent_gained";
+  } else if (
+    !req.safetyTriggered &&
+    req.finalState.willingness === "reluctant" &&
+    sessionOutcome === "consent_gained"
+  ) {
+    sessionOutcome = "remained_reluctant";
+  }
 
   return {
     overallSummary:
@@ -172,9 +212,9 @@ function sanitizeReport(
         ? raw.overallSummary.trim()
         : "You completed a practice conversation with Margaret. Review the three care pillars below for concrete next steps.",
     sessionOutcome,
-    communication: sanitizePillar(raw.communication),
-    consent: sanitizePillar(raw.consent),
-    dignity: sanitizePillar(raw.dignity),
+    communication: sanitizePillar(raw.communication, normalizedStudentLines),
+    consent: sanitizePillar(raw.consent, normalizedStudentLines),
+    dignity: sanitizePillar(raw.dignity, normalizedStudentLines),
     keyTakeaway:
       typeof raw.keyTakeaway === "string" && raw.keyTakeaway.trim()
         ? raw.keyTakeaway.trim()
@@ -259,7 +299,7 @@ async function runGroqFeedback(
     const outputTokens = data?.usage?.completion_tokens ?? 0;
 
     return {
-      report: sanitizeReport(parsed, req.safetyTriggered),
+      report: sanitizeReport(parsed, req),
       provider: `groq/${model}`,
       inputTokens,
       outputTokens,
@@ -278,16 +318,26 @@ async function runGeminiBackupFeedback(
   if (!apiKey) throw new Error("GEMINI_API_KEY is not configured");
 
   const ai = new GoogleGenAI({ apiKey });
-  const response = await ai.models.generateContent({
-    model,
-    contents: [{ role: "user", parts: [{ text: buildFeedbackUserPrompt(req) }] }],
-    config: {
-      systemInstruction: buildFeedbackSystemPrompt(),
-      responseMimeType: "application/json",
-      responseSchema: GEMINI_FEEDBACK_SCHEMA,
-      temperature: 0.3,
-    },
-  });
+  const timeoutPromise = new Promise<never>((_, reject) =>
+    setTimeout(
+      () => reject(new Error(`Gemini feedback ${model} timed out after 12000ms`)),
+      12000
+    )
+  );
+
+  const response = await Promise.race([
+    ai.models.generateContent({
+      model,
+      contents: [{ role: "user", parts: [{ text: buildFeedbackUserPrompt(req) }] }],
+      config: {
+        systemInstruction: buildFeedbackSystemPrompt(),
+        responseMimeType: "application/json",
+        responseSchema: GEMINI_FEEDBACK_SCHEMA,
+        temperature: 0.3,
+      },
+    }),
+    timeoutPromise,
+  ]);
 
   const rawText = response.text;
   if (!rawText) throw new Error(`Empty feedback response from ${model}`);
@@ -297,7 +347,7 @@ async function runGeminiBackupFeedback(
   const outputTokens = response.usageMetadata?.candidatesTokenCount ?? 0;
 
   return {
-    report: sanitizeReport(parsed, req.safetyTriggered),
+    report: sanitizeReport(parsed, req),
     provider: `gemini/${model}`,
     inputTokens,
     outputTokens,

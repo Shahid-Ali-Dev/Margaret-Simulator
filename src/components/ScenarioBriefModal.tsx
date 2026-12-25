@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import {
   Mic,
   VolumeX,
@@ -22,6 +23,8 @@ export default function ScenarioBriefModal({
   onStartWithVoice,
   onClose,
 }: ScenarioBriefModalProps) {
+  useBodyScrollLock(true);
+
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") onClose();
@@ -33,14 +36,14 @@ export default function ScenarioBriefModal({
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/55 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-stone-950/55 p-0 backdrop-blur-sm sm:items-center sm:p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl overflow-hidden rounded-3xl border border-stone-200/80 bg-white shadow-2xl"
+        className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-t-3xl border border-stone-200/80 bg-white shadow-2xl animate-sheet-up sm:rounded-3xl sm:animate-call-in"
       >
         {/* Top Hero Strip */}
-        <div className="relative bg-gradient-to-br from-teal-900 via-teal-800 to-emerald-900 px-7 py-6 text-white">
+        <div className="relative bg-gradient-to-br from-[#0F766E] via-[#0D655E] to-[#083F3A] px-5 py-5 text-white sm:px-7 sm:py-6">
           <button
             type="button"
             onClick={onClose}
@@ -50,28 +53,38 @@ export default function ScenarioBriefModal({
             <X className="h-4 w-4" />
           </button>
 
-          <div className="mb-3 flex flex-wrap items-center gap-2 pr-8 text-xs font-medium text-teal-100">
+          <div className="mb-3 flex flex-wrap items-center gap-2 pr-9 text-[11px] font-medium text-teal-100">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 backdrop-blur">
               <Clock className="h-3.5 w-3.5" />
-              Willowbrook Care Home • 9:15 AM
+              Gemini Education • Care Suite 204B • 9:15 AM
             </span>
             <span className="rounded-full bg-emerald-400/20 px-3 py-1 text-emerald-100">
-              Aged-Care Voice Simulation
+              Voice &amp; Video Call Sim
             </span>
           </div>
 
-          <h2 className="text-2xl font-bold tracking-tight">
-            Meet Margaret, 82
-          </h2>
-          <p className="mt-1.5 text-sm leading-relaxed text-teal-50/90">
-            Former primary school librarian living with mild memory loss. She
-            believes she already washed earlier, feels chilly in the mornings,
-            and is reluctant to take a shower today.
-          </p>
+          <div className="flex items-center gap-4">
+            <div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl border-2 border-white/30 shadow-lg sm:h-20 sm:w-20">
+              <img
+                src="/avatars/margaret/guarded.webp"
+                alt="Margaret, 82"
+                className="h-full w-full object-cover object-top"
+              />
+            </div>
+            <div className="min-w-0">
+              <h2 className="font-serif text-2xl font-medium tracking-tight sm:text-3xl">
+                Meet Margaret, 82
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-teal-50/90 sm:text-sm">
+                Former primary school librarian living with mild memory loss.
+                She feels chilly and is reluctant to take a shower today.
+              </p>
+            </div>
+          </div>
         </div>
 
         {/* Body */}
-        <div className="space-y-5 p-7">
+        <div className="safe-pb space-y-4 p-5 sm:space-y-5 sm:p-7">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-stone-500">
               Your Role &amp; Objective

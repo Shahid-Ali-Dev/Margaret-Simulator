@@ -33,7 +33,7 @@ async function transcribeWithGroq(
   formData.append("language", "en");
   formData.append(
     "prompt",
-    "Margaret, Willowbrook Care Home, shower, chilly, warm towel, washcloth, slipping on wet tiles, privacy, dignity, consent."
+    "Margaret, Gemini Education, shower, chilly, warm towel, washcloth, slipping on wet tiles, privacy, dignity, consent."
   );
   formData.append("response_format", "verbose_json");
 

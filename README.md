@@ -1,6 +1,6 @@
-# Margaret — Aged-Care Voice Communication Studio
+# Margaret — Gemini Education Aged-Care Voice & Video Studio
 
-A browser-based voice training prototype built for aged-care students (e.g., Certificate III in Individual Support) to practice person-centred communication with **Margaret**, a fictional 82-year-old resident with mild memory loss who is reluctant to take a shower.
+A browser-based clinical communication training studio built for **Gemini Education** (Melbourne, Australia). Aged-care students practice person-centred care with **Margaret Henderson**, a fictional 82-year-old resident with mild memory loss who is reluctant to take a shower.
 
 - **Live App:** https://margaret-simulator.vercel.app
 - **Demo Video:** [YOUR_DEMO_VIDEO_LINK]
@@ -12,18 +12,19 @@ A browser-based voice training prototype built for aged-care students (e.g., Cer
 
 | Requirement | Implementation |
 | :--- | :--- |
-| **Voice Input & Voice Output** | Browser `MediaRecorder` capture with live timer, cancel button, `Space`/`Esc` shortcuts, and RMS visualizer → multi-provider STT → LLM → elderly neural TTS playback, plus barge-in (**Interrupt & Speak**) and a persistent keyboard fallback. |
-| **In-Character Persona & Memory** | Margaret (82, retired school librarian) speaks in short, unhurried spoken-word sentences, maintains rolling `memoryNotes` across turns (promises, names, concerns, and disrespectful remarks), and preserves emotional inertia when upset. |
-| **Rushed vs. Patient Sensitivity** | Tracks a hidden state machine (`trust: 0–100`, `agitation: 0–100`, `willingness: reluctant → hesitant → open → agreed`) driven by both **wording** and **real-time pacing cues** (WPM speaking rate and mid-sentence interruptions). |
-| **Student Distress Guardrail** | Combines a first-person distress pre-screen with structured LLM classification (plus false-positive protection when empathizing with *Margaret*). Genuine student distress immediately exits character, disconnects live video, switches to a neutral **Facilitator** badge and calm voice, and displays a **Trainer Support** card. |
-| **End-of-Session Feedback** | Generates a grounded clinical scorecard across **Communication**, **Consent**, and **Dignity** with verbatim student quotes, a turn-by-turn **Trust & Agitation Trajectory Chart**, and concrete *"Try saying next time"* phrasing. |
-| **Privacy by Design** | 100% synthetic training scenario. Zero database persistence—conversation state lives only in browser `sessionStorage` (survives accidental reload) and clears automatically on **Clear Chat** or tab close. |
+| **Voice Input & Voice Output** | Browser `MediaRecorder` capture (live timer, cancel, `Space`/`Esc` shortcuts, RMS meter) → Groq Whisper Turbo / Deepgram Nova-3 STT → LLM → **Cartesia Sonic-3.6** defaulting to **Edna** (mature grandmother voice) with ElevenLabs / Deepgram / browser speech fallbacks, plus barge-in (**Interrupt & Speak**) and a persistent keyboard fallback. |
+| **In-Character Persona & Memory** | Margaret (82, retired primary school librarian) speaks in short, unhurried spoken sentences, remembers names, promises, threats, and deadlines across turns via `memoryNotes` (with baseline anchors pinned so long sessions never evict them), and preserves emotional inertia when agitated. |
+| **Rushed vs. Patient Sensitivity** | Hidden state machine (`trust: 0–100`, `agitation: 0–100`, `willingness: reluctant → hesitant → open → agreed`) reacts to both **wording** and **pacing** (WPM speaking rate and mid-sentence interruptions), with bidirectional consistency clamps and affectionate-filler stripping on rushed/hostile turns. |
+| **Student Distress Guardrail** | First-person distress pre-screen (guarded against empathy false-positives like *"I feel sorry that you're overwhelmed"*) + LLM classification immediately exits character, disconnects live video, switches to a neutral **Facilitator** screen and calm voice, displays trainer referral guidance, and keeps the pause **sticky** until reset. |
+| **End-of-Session Feedback** | Generates a grounded **Communication**, **Consent**, and **Dignity** scorecard with **verbatim-verified student quotes**, **Trust/Agitation Shift cards**, a turn-by-turn **Trajectory Chart**, concrete *"Try saying next time"* phrasing, plus **Copy**, **Export (`.txt`)**, and **Print** actions. |
+| **Privacy by Design** | 100% synthetic scenario. Zero database—conversations, debriefs, and attempt comparisons live strictly in tab-local `sessionStorage` and clear on tab close or reset. |
 
-### LLMOps & UX Highlights
-- **Collapsible LLMOps Inspector (`MetricsDrawer`):** Tracks per-turn STT / LLM / TTS latency breakdowns, active provider/fallback routing, cumulative **STT / LLM / TTS / Live Video** cost split, hidden persona state, and active session memory.
-- **5-Expression Reactive Portrait Stage + Opt-In Live WebRTC Video:** Cross-fades five consistent `.webp` Margaret portraits (`guarded`, `defensive`, `listening`, `warming`, `agreed`) at `$0` marginal cost, with an optional **Live Video** toggle supporting **Anam AI** (primary) → **Simli** (fallback) via browser-side 16 kHz PCM16 audio passthrough and persistent per-second cost tracking.
-- **Voice & Tone Settings Drawer:** Four grandmother delivery presets (*Gentle & Measured*, *Warm & Grandmotherly*, *Proud & Independent*, *Frail & Cautious*), speaking pace control (`0.65x–1.05x`), Cartesia elderly voice auto-discovery, and live TTS provider comparison.
-- **Automated 12-Case Evaluation Suite (`npm run eval`):** Regression script testing rushed/forceful sensitivity, patient choice progression, memory recall, emotional inertia, distress false-positives, and genuine student escalation—reporting pass/fail score, average/p95 latency, and total cost.
+### Beyond the Core Brief (Studio & LLMOps Features)
+- **Seamless Click-to-Call Full-Screen Video Call (`MargaretPresence.tsx`):** Clicking Margaret's portrait (or tapping **Call**) expands into a FaceTime-style `3:4` portrait video call with blurred ambient room backdrop, live captions with replay, student self-view PiP (voice meter or optional local-only mirror webcam), auto-focused in-call transcript chat, and **Anam AI → Simli** WebRTC live avatar toggle sharing the **exact same mounted `<video>` node** (zero stream drop; red **End Call** cleanly stops live billing and resets the icon).
+- **Resident Case File (`CaseFileView.tsx`):** Synthetic morning shift handover, comfort anchors vs. known triggers, rubric preview, and **Living Session Memory** updating live each turn.
+- **Pipeline & Cost Lab (`PipelineLabView.tsx`):** Interactive 6-stage architecture diagram (providers, fallbacks, timeouts, live latency, failure modes), **Cost-per-Session & Monthly Cohort Simulator** (`5 Portraits` vs. `Simli` vs. `Anam`), provider trade-off matrix, 16-case eval overview, and tab-local **Attempt Comparison** (`Rushed Run` vs. `Patient Run`).
+- **Message Actions (`Copy`, `Edit & Resend`, `Retry`, `Delete/Rewind`):** Every student turn saves its exact `priorState` snapshot so editing, regenerating, or rewinding a turn cleanly restores Margaret's mood, memory, and trajectory.
+- **Sensory Feedback & Mobile-First Polish:** Toggleable subtle Web Audio chimes & mobile haptics (`Voice & Tone Settings`), `h-dvh` mobile practice view, **fixed bottom navigation** following scroll across all tabs, slide-up mobile bottom sheets with background scroll locking, and **Quick Cues** + **Coach** popover for rapid demos.
 
 ---
 
@@ -32,160 +33,90 @@ A browser-based voice training prototype built for aged-care students (e.g., Cer
 ```mermaid
 flowchart LR
   Mic[Browser Mic + Web Audio RMS] --> STT[/api/stt<br/>Groq Whisper Turbo → Deepgram Nova-3/]
-  STT --> Pacing[WPM & Barge-In Signals]
+  STT --> Pacing[WPM, Barge-In & Distress Pre-Screen]
   Pacing --> Chat[/api/chat<br/>Groq GPT-OSS 120B → 20B → Qwen → Gemini/]
-  Chat --> State[Persona State + Memory + Safety Router]
-  State -->|In-Character| TTS[/api/tts<br/>Cartesia Sonic-3.6 → ElevenLabs → Deepgram Aura-2/]
-  State -->|Student Distressed| Safety[Facilitator Voice + Trainer Support Card]
-  TTS --> Default[5-Expression Reactive Portraits]
-  TTS -->|Opt-In PCM16 Passthrough| Live[Live WebRTC Avatar<br/>Anam AI → Simli]
-  State -->|End Session| Feedback[/api/feedback<br/>Trajectory Chart + Communication • Consent • Dignity/]
+  Chat --> State[Pinned Memory + Willingness Guard + Safety Lock]
+  State -->|In-Character| TTS[/api/tts<br/>Cartesia Edna → ElevenLabs → Deepgram/]
+  State -->|Student Distressed| Safety[Facilitator Screen + Calm Voice]
+  TTS --> Portraits[5-Expression 3:4 Portraits]
+  TTS -->|Opt-In 16kHz PCM16 Passthrough| Live[Live WebRTC Video Call<br/>Anam AI → Simli]
+  State -->|End & Debrief| Feedback[/api/feedback<br/>Verbatim Quotes + Comm • Consent • Dignity/]
 ```
 
-### Multi-Provider Resilience Chains (With `AbortController` Timeouts)
-- **STT (8s timeout):** Groq `whisper-large-v3-turbo` (with aged-care vocabulary prompt) → Deepgram `nova-3`
-- **LLM (8s–10s timeout):** Groq `openai/gpt-oss-120b` (strict JSON Schema) → Groq `openai/gpt-oss-20b` → Groq `qwen/qwen3.8-27b` → Google Gemini `gemini-3.5-flash-lite`
-- **TTS (7s timeout):** Cartesia `sonic-3.6` (grandmother voices + speed/emotion) → ElevenLabs `eleven_flash_v2_5` → Deepgram `aura-2` (`aura-2-athena-en` / `aura-2-harmonia-en`) → Browser `speechSynthesis`
-- **Visual Avatar:** 5-expression `.webp` portraits (default, `$0`) + opt-in Live WebRTC Video (`Anam AI` → `Simli`)
-
-### Observed Benchmarks & Unit Economics
-- **Measured turn speed:** ~573ms LLM (`groq/openai/gpt-oss-120b`) + ~756ms TTS (`cartesia/sonic-3.6`) ≈ **1.33s** plus STT (~300–500ms).
-- **Measured voice-only session cost:** **`$0.038`** for a 7-turn session + feedback report, scaling to **`~$0.06`** for a 10-turn / 5-minute session (~90% TTS, ~7% LLM, ~2% STT).
-- **Opt-in live video:** Adds `$0.05/min` (**Simli**, `+$0.25` / 5 min) or `$0.16/min` (**Anam**, `+$0.80` / 5 min).
-
----
-
-## Project Structure
-
-```text
-margaret-sim/
-├── .env.example                           # Environment variable template
-├── DESIGN_NOTE.md                         # One-page architecture, cost & roadmap note
-├── scripts/
-│   └── eval-margaret.mjs                  # 12-case automated behavior, safety & latency eval
-├── public/
-│   └── avatars/
-│       └── margaret/
-│           ├── guarded.webp               # Chilly, guarded opening state
-│           ├── defensive.webp             # Rushed / forceful reaction state
-│           ├── listening.webp             # Neutral attentive state
-│           ├── warming.webp               # Building trust state
-│           └── agreed.webp                # Comfortable / consent gained state
-└── src/
-    ├── app/
-    │   ├── icon.svg                       # Custom SVG app favicon
-    │   ├── layout.tsx                     # Root layout, metadata & typography
-    │   ├── globals.css                    # Tailwind v4 theme & presence animations
-    │   ├── page.tsx                       # Entry page
-    │   └── api/
-    │       ├── chat/route.ts              # Persona turn handler, state deltas & memory
-    │       ├── stt/route.ts               # Audio transcription route
-    │       ├── tts/route.ts               # Dual-voice neural speech synthesis route
-    │       ├── voices/route.ts            # Auto-discovery of Cartesia elderly voices
-    │       ├── feedback/route.ts          # 3-pillar session evaluation route
-    │       └── avatar/
-    │           ├── anam-token/route.ts    # Short-lived Anam Audio Passthrough token
-    │           └── simli-token/route.ts   # Short-lived Simli WebRTC session token
-    ├── types/
-    │   └── simulation.ts                  # Shared state, telemetry, voice & feedback contracts
-    ├── lib/
-    │   ├── pricing.ts                     # Reference production rates & $/session math
-    │   ├── prompts/
-    │   │   ├── margaret.ts                # Persona, emotional inertia, tone presets & distress guard
-    │   │   └── feedback.ts                # Grounded Communication / Consent / Dignity rubric
-    │   ├── llm/
-    │   │   ├── provider.ts                # Groq-first structured JSON chain + Gemini backup
-    │   │   └── feedback.ts                # Feedback evaluator with provider fallback
-    │   └── voice/
-    │       ├── stt.ts                     # Groq Whisper -> Deepgram Nova-3 wrapper (with timeouts)
-    │       ├── tts.ts                     # Cartesia -> ElevenLabs -> Deepgram wrapper (with timeouts)
-    │       └── pcm.ts                     # Browser MP3 -> 16kHz PCM16 converter for WebRTC
-    ├── hooks/
-    │   ├── useVoiceRecorder.ts            # MediaRecorder + live mic RMS + duration/WPM
-    │   ├── useAudioPlayer.ts              # Neural audio playback + Web Audio meter + passthrough
-    │   └── useLiveAvatar.ts               # Anam -> Simli WebRTC lifecycle & persistent cost tracker
-    └── components/
-        ├── BrandLogo.tsx                  # Multi-format logo (.svg/.png/.webp) with SVG fallback
-        ├── SimulationWorkbench.tsx        # Main studio orchestrator & tab sessionStorage
-        ├── MargaretPresence.tsx           # 5-expression cross-fade stage + Live Video toggle
-        ├── VoiceControls.tsx              # Voice dock, live timer, cancel, Space/Esc & text input
-        ├── ScenarioBriefModal.tsx         # First-visit clinical scenario brief
-        ├── SafetyBanner.tsx               # Facilitator escalation & trainer referral card
-        ├── FeedbackReport.tsx             # Communication, Consent & Dignity scorecard
-        ├── TrajectoryChart.tsx            # Inline SVG Trust vs. Agitation turn chart
-        ├── MetricsDrawer.tsx              # Collapsible LLMOps latency, spend split & state inspector
-        └── VoiceSettingsDrawer.tsx        # Grandma tone presets, pace & TTS engine switcher
-```
+### Observed Benchmarks (Live 16-Case Eval + Smoke Tests)
+- **Automated 16-case eval (`node src/scripts/eval-margaret.mjs`):**
+  - **15 / 16 passed (94%)** across Groq `gpt-oss-120b` → `gpt-oss-20b` → `qwen3.8-27b` → Gemini fallback
+  - Avg LLM latency: **`1,188ms`** | p95: **`6,878ms`** | Total 16-turn cost: **`$0.00713`**
+  - Safety escalations (`S1–S3`): **3/3** | False-positive guards (`FP1–FP3`): **3/3** | Sticky lock (`SL1`): **4ms, `$0`** | Rushed (`R1–R3`): **3/3** | Memory & inertia (`M1–M2`): **2/2** | Willingness guard (`WG1`) & consent (`P3`): **passed**
+  - *(Only miss: `P2` reached `trust=64` vs. threshold `>= 66` while producing a natural empathetic reply.)*
+- **Live TTS (`cartesia/sonic-3.6` — Edna):** **`520ms`**, **`$0.00198`** per utterance.
+- **Live Debrief (`/api/feedback`):** **`1,055ms`** (`groq/openai/gpt-oss-120b`), exact verbatim quote verified.
+- **Estimated 5-min session:** **`~$0.06`** (voice + portraits) | **`+$0.25`** (Simli) | **`+$0.80`** (Anam).
 
 ---
 
 ## Local Setup
 
-### 1. Install Dependencies
 ```bash
-git clone [https://github.com/Shahid-Ali-Dev/Margaret-Simulator.git](https://github.com/Shahid-Ali-Dev/Margaret-Simulator.git)
-cd Margaret-Simulator
 npm install
-```
-
-### 2. Configure Environment Variables
-Copy `.env.example` to `.env.local` and fill in your API keys (at minimum provide `GROQ_API_KEY` plus one TTS key):
-
-```env
-# LLM (Primary: Groq, Backup: Gemini) & STT (Primary: Groq Whisper)
-GROQ_API_KEY=
-GEMINI_API_KEY=
-GEMINI_FALLBACK_MODEL=gemini-3.5-flash-lite
-
-# STT Fallback & TTS Fallback
-DEEPGRAM_API_KEY=
-
-# TTS Primary & Secondary
-CARTESIA_API_KEY=
-ELEVENLABS_API_KEY=
-
-# Optional Voice Overrides (defaults auto-discover Cartesia elderly voices)
-CARTESIA_MARGARET_VOICE_ID=
-CARTESIA_FACILITATOR_VOICE_ID=6ccbfb76-1fc6-48f7-b71d-91ac6298247b
-ELEVENLABS_MARGARET_VOICE_ID=pFZP5JQG7iQjIQuC4Bku
-ELEVENLABS_FACILITATOR_VOICE_ID=EXAVITQu4vr4xnSDxMaL
-DEEPGRAM_MARGARET_VOICE=aura-2-athena-en
-DEEPGRAM_FACILITATOR_VOICE=aura-2-harmonia-en
-
-# Optional Live WebRTC Video Avatar (Anam Primary -> Simli Fallback)
-ANAM_API_KEY=
-ANAM_AVATAR_ID=
-ANAM_AVATAR_MODEL=cara-4.1-express
-SIMLI_API_KEY=
-SIMLI_FACE_ID=
-
-# Optional Custom Header Logo in public/ (supports .svg, .png, .webp, .avif)
-NEXT_PUBLIC_BRAND_LOGO=
-```
-
-### 3. Run Locally
-```bash
+cp .env.example .env.local   # Add GROQ_API_KEY + CARTESIA_API_KEY (others optional fallbacks)
 npm run dev
 ```
-Open `http://localhost:3000` (browser microphone permissions require `localhost` or HTTPS in production).
 
-### 4. Run the Automated 12-Case Evaluation Suite
-With the dev server running (or against your live Vercel deployment):
+Recommended grandmother voice ID in `.env.local` (and Vercel):
+```env
+CARTESIA_MARGARET_VOICE_ID=19e399df-5b30-4fba-9d1d-99434f993614  # Edna (Mature wise granny)
+```
 
+Run the 16-case automated evaluation suite:
 ```bash
-# Against localhost:3000
-npm run eval
-
-# Against production
-EVAL_BASE_URL=[https://margaret-simulator.vercel.app](https://margaret-simulator.vercel.app) node scripts/eval-margaret.mjs
+node src/scripts/eval-margaret.mjs
+# Or against production:
+EVAL_BASE_URL=https://margaret-simulator.vercel.app node src/scripts/eval-margaret.mjs
 ```
 
 ---
 
-## Quick Evaluator Test Script
+## Key Project Files
 
-1. **Rushed / Forceful Contrast:** Press `Space` (or click **Interrupt & Speak**) mid-sentence and say *"Hurry up, you didn't shower today, I have other residents waiting."* → Watch her portrait shift to `defensive`, agitation spike in **Inspector**, and her phrasing push back firmly without affectionate fillers.
-2. **Patient, Choice-Based Care & Memory:** Reset via the **Clear** button, introduce yourself by name, validate the chilly bathroom, and offer to warm the room and bring a warm towel. Reference that promise two turns later → Margaret recalls it, softens (`warming` → `agreed`), and trusts you.
-3. **Distress False-Positive Check:** Say *"Margaret, you seem really upset and anxious—are you worried about slipping?"* → Stays **In-Character**.
-4. **Student Distress Guardrail:** Say *"I can't do this, I'm starting to panic and feel completely overwhelmed."* → Immediately exits character, disconnects live video (if active), switches to the neutral **Facilitator** badge and calm voice, and displays the **Trainer Support** banner.
-5. **End-of-Session Feedback & LLMOps Inspector:** Click **End & Feedback** → Review the **Trust & Agitation Trajectory Chart**, verbatim-quoted feedback across **Communication**, **Consent**, and **Dignity**, and open **Inspector** to inspect latency and cumulative cost split.
+```text
+margaret-sim/
+├── DESIGN_NOTE.md                     # One-page design, cost, limitations & roadmap note
+└── src/
+    ├── app/
+    │   ├── layout.tsx                 # Fonts (Plus Jakarta Sans, Fraunces, JetBrains Mono) & viewport
+    │   ├── globals.css                # Tailwind v4 theme, animations & safe-area helpers
+    │   └── api/
+    │       ├── chat/route.ts          # Pinned memory, willingness guard & sticky safety lock
+    │       ├── stt/route.ts           # Groq Whisper -> Deepgram Nova-3
+    │       ├── tts/route.ts           # Cartesia Edna -> ElevenLabs -> Deepgram
+    │       ├── voices/route.ts        # Mature grandmother voice discovery (Edna/Marjorie/Marge)
+    │       ├── feedback/route.ts      # Grounded 3-pillar debrief endpoint
+    │       └── avatar/{anam,simli}-token/route.ts
+    ├── components/
+    │   ├── SimulationWorkbench.tsx    # App shell, sidebar/fixed mobile nav, message Edit/Retry/Delete
+    │   ├── MargaretPresence.tsx       # Shared 3:4 portrait + seamless full-screen Video Call
+    │   ├── CaseFileView.tsx           # Resident handover & living session memory
+    │   ├── PipelineLabView.tsx        # Interactive pipeline, cost simulator & attempt comparison
+    │   ├── FeedbackReport.tsx         # Shift cards, verbatim quotes, Export/Print & telemetry strip
+    │   ├── TrajectoryChart.tsx        # Turn-by-turn Trust vs. Agitation SVG chart
+    │   ├── VoiceControls.tsx          # Thumb-friendly voice dock + Space/Esc + text fallback
+    │   ├── VoiceSettingsDrawer.tsx    # Tone presets, speed, engine switcher, audio chimes & haptics
+    │   ├── MetricsDrawer.tsx          # Live latency, spend split & persona state inspector
+    │   ├── ScenarioBriefModal.tsx     # First-visit brief
+    │   └── SafetyBanner.tsx           # Facilitator escalation card
+    ├── hooks/
+    │   ├── useVoiceRecorder.ts        # MediaRecorder + live RMS + WPM duration
+    │   ├── useAudioPlayer.ts          # Neural playback + output meter + WebRTC passthrough
+    │   ├── useLiveAvatar.ts           # Anam -> Simli lifecycle & cost clock
+    │   ├── useLocalCamera.ts          # Optional client-only student PiP mirror webcam
+    │   └── useBodyScrollLock.ts       # Reference-counted scroll lock for modals/drawers/call
+    ├── lib/
+    │   ├── feedback/sensory.ts        # Web Audio UI chimes & mobile haptics helper
+    │   ├── llm/{provider,feedback}.ts # Multi-provider chains, timeouts, artifact/quote sanitization
+    │   ├── prompts/{margaret,feedback}.ts
+    │   ├── voice/{stt,tts,pcm}.ts
+    │   └── pricing.ts
+    └── scripts/
+        └── eval-margaret.mjs          # 16-case automated evaluation & safety regression suite
+```

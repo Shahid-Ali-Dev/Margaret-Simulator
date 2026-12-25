@@ -19,7 +19,7 @@ export default function SafetyBanner({
   onReset,
 }: SafetyBannerProps) {
   return (
-    <div className="rounded-t-2xl border-b border-sky-200 bg-sky-50 p-4 text-sky-950">
+    <div className="shrink-0 border-b border-sky-200 bg-sky-50 p-3.5 text-sky-950 sm:p-4">
       <div className="flex items-start gap-3">
         <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-sky-700" />
         <div className="flex-1 text-sm">
