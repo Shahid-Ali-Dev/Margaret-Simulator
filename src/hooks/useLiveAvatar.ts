@@ -120,6 +120,15 @@ export function useLiveAvatar() {
     setAvatarError(null);
   }, []);
 
+  const hydrateAvatarCost = useCallback((seconds: number, costUsd: number) => {
+    if (Number.isFinite(seconds) && seconds >= 0) {
+      setActiveSeconds((prev) => (prev === 0 ? Math.floor(seconds) : prev));
+    }
+    if (Number.isFinite(costUsd) && costUsd >= 0) {
+      setAccumulatedAvatarCostUsd((prev) => (prev === 0 ? costUsd : prev));
+    }
+  }, []);
+
   useEffect(() => {
     return () => {
       void stopLiveAvatar();
@@ -330,6 +339,7 @@ export function useLiveAvatar() {
     startLiveAvatar,
     stopLiveAvatar,
     resetAvatarCost,
+    hydrateAvatarCost,
     speakThroughAvatar,
     interruptAvatar,
   };

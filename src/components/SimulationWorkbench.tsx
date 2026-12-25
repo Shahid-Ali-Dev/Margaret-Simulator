@@ -110,6 +110,8 @@ interface SavedTabSession {
   lastReasoning: string;
   totalCostUsd: number;
   costSplit?: CostSplitState;
+  avatarCostUsd?: number;
+  avatarSeconds?: number;
   lastLatency: LastLatencyState | null;
   feedbackReport: FeedbackReportData | null;
   feedbackMeta: { provider: string; latencyMs: number } | null;
@@ -161,6 +163,9 @@ export default function SimulationWorkbench() {
   const [showCoach, setShowCoach] = useState(false);
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState("");
+  const [pendingDeleteMsg, setPendingDeleteMsg] = useState<ChatMessage | null>(
+    null
+  );
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
   const [isSessionHydrated, setIsSessionHydrated] = useState(false);
   const [costSplit, setCostSplit] = useState<CostSplitState>(INITIAL_COST_SPLIT);
@@ -226,6 +231,7 @@ export default function SimulationWorkbench() {
     startLiveAvatar,
     stopLiveAvatar,
     resetAvatarCost,
+    hydrateAvatarCost,
     speakThroughAvatar,
     interruptAvatar,
   } = useLiveAvatar();
@@ -235,7 +241,7 @@ export default function SimulationWorkbench() {
     speakingRole || (isAvatarSpeaking ? "margaret" : null);
   const combinedTotalCostUsd = totalCostUsd + estimatedAvatarCostUsd;
 
-  useBodyScrollLock(showResetConfirm);
+  useBodyScrollLock(showResetConfirm || pendingDeleteMsg !== null);
 
   function stopAllSpeech() {
     stopPlayback();
@@ -329,6 +335,15 @@ export default function SimulationWorkbench() {
           ) {
             setCostSplit(saved.costSplit);
           }
+          if (
+            typeof saved.avatarCostUsd === "number" ||
+            typeof saved.avatarSeconds === "number"
+          ) {
+            hydrateAvatarCost(
+              typeof saved.avatarSeconds === "number" ? saved.avatarSeconds : 0,
+              typeof saved.avatarCostUsd === "number" ? saved.avatarCostUsd : 0
+            );
+          }
           if (saved.lastLatency !== undefined) {
             setLastLatency(saved.lastLatency);
           }
@@ -353,13 +368,18 @@ export default function SimulationWorkbench() {
       }
     }, 0);
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [hydrateAvatarCost]);
 
   // Persist active conversation to tab-only sessionStorage (after hydration)
   useEffect(() => {
     if (!isSessionHydrated) return;
     try {
-      if (margaretState.turnCount === 0 && !feedbackReport) {
+      if (
+        margaretState.turnCount === 0 &&
+        !feedbackReport &&
+        totalCostUsd === 0 &&
+        estimatedAvatarCostUsd === 0
+      ) {
         window.sessionStorage.removeItem(TAB_SESSION_KEY);
         return;
       }
@@ -372,6 +392,8 @@ export default function SimulationWorkbench() {
         lastReasoning,
         totalCostUsd,
         costSplit,
+        avatarCostUsd: estimatedAvatarCostUsd,
+        avatarSeconds: liveAvatarSeconds,
         lastLatency,
         feedbackReport,
         feedbackMeta,
@@ -390,6 +412,8 @@ export default function SimulationWorkbench() {
     lastReasoning,
     totalCostUsd,
     costSplit,
+    estimatedAvatarCostUsd,
+    liveAvatarSeconds,
     lastLatency,
     feedbackReport,
     feedbackMeta,
@@ -777,8 +801,15 @@ export default function SimulationWorkbench() {
     );
   }
 
-  function handleDeleteTurn(studentMsg: ChatMessage) {
+  function handleRequestDeleteTurn(studentMsg: ChatMessage) {
     if (isBusy || isRecording) return;
+    setPendingDeleteMsg(studentMsg);
+  }
+
+  function confirmDeleteTurn() {
+    if (!pendingDeleteMsg || isBusy || isRecording) return;
+    const studentMsg = pendingDeleteMsg;
+    setPendingDeleteMsg(null);
     const idx = messages.findIndex((m) => m.id === studentMsg.id);
     if (idx === -1) return;
 
@@ -801,6 +832,19 @@ export default function SimulationWorkbench() {
     }
     triggerSensoryCue("tap", sensoryOpts);
   }
+
+  // Close confirmation modals with Escape key
+  useEffect(() => {
+    if (!showResetConfirm && !pendingDeleteMsg) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setShowResetConfirm(false);
+        setPendingDeleteMsg(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showResetConfirm, pendingDeleteMsg]);
 
   async function handleTextSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -1009,7 +1053,8 @@ export default function SimulationWorkbench() {
     !showBrief &&
     !showInspector &&
     !showVoiceSettings &&
-    !showResetConfirm;
+    !showResetConfirm &&
+    pendingDeleteMsg === null;
 
   const statusLabel = isGeneratingFeedback
     ? "Reviewing communication, consent & dignity..."
@@ -1097,9 +1142,21 @@ export default function SimulationWorkbench() {
 
       {/* Custom Clear Chat Confirmation Modal */}
       {showResetConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/50 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-sm rounded-3xl border border-stone-200 bg-white p-6 shadow-2xl">
-            <h3 className="text-base font-bold text-stone-900">
+        <div
+          onClick={() => setShowResetConfirm(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/50 p-4 backdrop-blur-xs"
+        >
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="reset-dialog-title"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-3xl border border-stone-200 bg-white p-6 shadow-2xl animate-call-in"
+          >
+            <h3
+              id="reset-dialog-title"
+              className="text-base font-bold text-stone-900"
+            >
               Start a fresh session?
             </h3>
             <p className="mt-1.5 text-sm leading-relaxed text-stone-600">
@@ -1126,6 +1183,59 @@ export default function SimulationWorkbench() {
           </div>
         </div>
       )}
+
+      {/* Custom Delete / Rewind Turn Confirmation Modal */}
+      {pendingDeleteMsg && (() => {
+        const delIdx = messages.findIndex((m) => m.id === pendingDeleteMsg.id);
+        const removedCount = delIdx === -1 ? 1 : messages.length - delIdx;
+        return (
+          <div
+            onClick={() => setPendingDeleteMsg(null)}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/50 p-4 backdrop-blur-xs"
+          >
+            <div
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="delete-turn-title"
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-sm rounded-3xl border border-stone-200 bg-white p-6 shadow-2xl animate-call-in"
+            >
+              <h3
+                id="delete-turn-title"
+                className="text-base font-bold text-stone-900"
+              >
+                {removedCount <= 2
+                  ? "Delete this turn?"
+                  : `Rewind & delete ${removedCount} messages?`}
+              </h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-stone-600">
+                {removedCount <= 2
+                  ? "This removes your message and Margaret's reply and restores her mood and memory to just before this turn."
+                  : "Deleting this message will also remove the later turns that followed it and restore Margaret's mood and memory to this point."}
+              </p>
+              <blockquote className="mt-3 line-clamp-2 rounded-xl border border-stone-200/80 bg-[#FAF7F1] px-3 py-2 text-xs italic text-stone-700">
+                &ldquo;{pendingDeleteMsg.text}&rdquo;
+              </blockquote>
+              <div className="mt-5 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPendingDeleteMsg(null)}
+                  className="rounded-xl border border-stone-200 px-4 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-100"
+                >
+                  Keep Message
+                </button>
+                <button
+                  type="button"
+                  onClick={confirmDeleteTurn}
+                  className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700"
+                >
+                  Delete &amp; Rewind
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Slide-Over Drawers */}
       <MetricsDrawer
@@ -1154,6 +1264,14 @@ export default function SimulationWorkbench() {
             moodOverride: "guarded",
             voiceSettingsOverride: previewSettings,
             forcePlay: true,
+          }).then((res) => {
+            if (res?.ttsCostUsd) {
+              setTotalCostUsd((prev) => prev + res.ttsCostUsd);
+              setCostSplit((prev) => ({
+                ...prev,
+                tts: prev.tts + res.ttsCostUsd,
+              }));
+            }
           });
         }}
       />
@@ -1693,9 +1811,18 @@ export default function SimulationWorkbench() {
                           className="w-full max-w-[90%] space-y-2 rounded-2xl border border-teal-300 bg-teal-50/70 p-2.5 sm:max-w-[82%]"
                         >
                           <textarea
-                            rows={2}
+                            rows={Math.min(
+                              5,
+                              Math.max(2, Math.ceil(editingText.length / 44))
+                            )}
                             autoFocus
                             value={editingText}
+                            onFocus={(e) => {
+                              const el = e.currentTarget;
+                              const end = el.value.length;
+                              el.setSelectionRange(end, end);
+                              el.scrollTop = el.scrollHeight;
+                            }}
                             onChange={(e) => setEditingText(e.target.value)}
                             onKeyDown={(e) => {
                               if (e.key === "Escape") {
@@ -1800,7 +1927,7 @@ export default function SimulationWorkbench() {
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => handleDeleteTurn(msg)}
+                                  onClick={() => handleRequestDeleteTurn(msg)}
                                   disabled={isBusy || isRecording}
                                   title="Rewind / delete from this turn"
                                   aria-label="Delete from this turn"
